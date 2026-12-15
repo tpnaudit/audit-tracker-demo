@@ -1379,8 +1379,15 @@ function fillDatalists(){
 /* ===== อ่านชื่อคอนแทคจาก audit-crm (repo เดียวกัน) มาเป็นตัวเลือกเพิ่ม ===== */
 const CRM_FILE='https://api.github.com/repos/tpnaudit/demo-data-nonexistent/contents/crm.enc.json';
 let crmContacts=[];
+/* เดโม่: อ่านข้อมูลอีกแอปจาก localStorage (origin เดียวกัน) ถ้ายังไม่เคยเปิดให้ใช้ seed-data ของแอปนั้น */
+async function demoReadOther(key,seedUrl){
+  try{const raw=localStorage.getItem(key);if(raw)return JSON.parse(raw);}catch(e){}
+  try{const t=await (await fetch(seedUrl,{cache:'no-store'})).text();return {records:JSON.parse(t.replace(/^\s*window\.SEED_DATA\s*=\s*/,'').replace(/;\s*$/,''))};}catch(e){return null;}
+}
 async function loadCrmContacts(){
-  if(!syncCfg||!syncCfg.token||!syncCfg.pin)return;
+  const d=await demoReadOther('demoCrmData','../audit-crm-demo/seed-data.js');
+  if(d)crmContacts=[...new Set((d.records||[]).filter(r=>!r.deleted&&r.name).map(r=>r.name.trim()))];
+  return;
   try{
     const res=await fetch(CRM_FILE+'?ref='+GH_BRANCH+'&t='+Date.now(),{headers:ghHdr()});
     if(!res.ok)return;
@@ -2010,6 +2017,15 @@ document.getElementById('pinInput').addEventListener('keydown',e=>{if(e.key==='E
 /* ================= init ================= */
 function initApp(){
   renderYearSel();fillMonthSel();resetForm();renderDash();
+  loadCrmContacts();
+  /* เดโม่: ลิงก์ข้อมูลระหว่างหลายแท็บ และรับชื่อคอนแทคจาก CRM */
+  window.addEventListener('storage',e=>{
+    if(e.key==='demoCrmData'){loadCrmContacts();return;}
+    if(e.key!==LS_KEY)return;
+    try{const o=JSON.parse(e.newValue||'{}');records=o.records||[];lists=o.lists||lists;}catch(_){return;}
+    renderYearSel();const pg=document.querySelector('.page.show').id;
+    if(pg==='pg-dash')renderDash();else if(pg==='pg-list')renderList();else if(pg==='pg-data'&&typeof renderDataStat==='function')renderDataStat();
+  });
   if(!localStorage.getItem(LS_KEY))save();
   setSyncUI(syncCfg&&syncCfg.token?'ok':'');
   if(syncCfg&&syncCfg.token)syncNow(false);
