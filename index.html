@@ -259,6 +259,49 @@ nav button:hover{color:var(--navy)}
 .dhero-stats b{font-family:var(--font-display);font-size:21px;font-weight:600;line-height:1.1}
 .dhero-stats span{font-size:11px;opacity:.82;margin-top:2px}
 @media(max-width:560px){.dhero-big{font-size:34px}.dhero-stats{gap:20px}.dhero-grid{gap:16px 24px}}
+
+/* ===================== v2 refinements (พ.ย. 2569) ===================== */
+/* ตัวเลขเรียงหลักตรงกัน */
+table,.kpi .v,.dhero-big,.dhero-stats b,.item .fee,.brow input,.brow .rev{font-variant-numeric:tabular-nums}
+/* มุมเดียวกันทั้งระบบ (4px) — ทับค่า inline เดิมที่ยังเป็น 9–12px */
+main button,main select,main textarea,main input:not([type=checkbox]):not([type=radio]),main [style*="border-radius"],#bulkBar,.note,.rmk{border-radius:4px !important}
+/* status pill โทนเดียวกับ palette */
+.b-green{background:#e3f4ec;color:#0b6b4b}.b-red{background:#fbe9e7;color:#b42318}
+.b-amber{background:#fbeee4;color:#9a4413}.b-blue{background:#dff0f1;color:#0e5e6f}.b-gray{background:#eef2f4;color:#4d5b63}
+.note{background:#fbf6ea;border-color:#ecdcae}
+/* ปุ่มในการ์ด: เส้นบางพื้นขาว · ปุ่มหลักเป็น tint teal · ลบเป็นไอคอนชิดขวา */
+.acts{gap:6px;margin-top:11px;padding-top:10px;border-top:1px solid var(--line)}
+.acts button,.acts select{background:#fff;border:1px solid var(--line);color:var(--ink);padding:6px 11px;font-size:12.5px;font-weight:600;font-family:inherit}
+.acts button:hover,.acts select:hover{border-color:#0e5e6f;color:#0e5e6f;filter:none}
+.acts .a-sign,.acts .a-paid,.acts .a-st{background:#dff0f1;border-color:#dff0f1;color:#0e5e6f}
+.acts .a-del{margin-left:auto;border-color:transparent;background:none;color:#b42318;padding:6px 8px}
+.acts .a-del:hover{background:#fbe9e7;border-color:#fbe9e7;color:#b42318}
+/* แถวตาราง */
+table tr:hover td{background:#f6fafb}
+/* focus ที่มองเห็นได้เมื่อใช้คีย์บอร์ด */
+button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #1a8a9a;outline-offset:2px}
+/* toast + ปุ่มเลิกทำ */
+#toast{border-radius:4px;max-width:92vw}
+#toast.act{pointer-events:auto}
+#toast button{margin-left:14px;background:none;border:none;color:#8fe0e3;font-weight:700;font-size:13.5px;text-decoration:underline;text-underline-offset:3px}
+/* จอกว้าง: เมนูเป็นแถบด้านซ้าย + การ์ด 2 คอลัมน์ */
+@media(min-width:960px){
+  body{padding-bottom:0;padding-left:88px}
+  header{height:64px;padding-top:0;padding-bottom:0;display:flex;align-items:center}
+  .hrow{width:100%}
+  nav{top:0;bottom:0;right:auto;width:88px;flex-direction:column;justify-content:flex-start;gap:2px;padding:0 7px 12px;border-top:none;border-right:1px solid var(--line)}
+  nav::before{content:'TPN';box-sizing:border-box;display:flex;align-items:center;justify-content:center;flex:none;height:64px;margin:0 -8px 10px -7px;background:#0e5e6f;border-bottom:3px solid #1a8a9a;color:#fff;font-family:var(--font-display);font-weight:700;font-size:17px;letter-spacing:.12em}
+  nav button{flex:none;padding:11px 2px 9px;border-radius:4px}
+  nav button.active{background:var(--bg)}
+  #toast{bottom:28px;left:calc(50% + 44px)}
+  #listBox{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+  #listBox .item{margin-bottom:0}
+  #listBox>.card,#listBox>.empty,#listBox>.mhead{grid-column:1/-1}
+}
+/* tracker */
+#bulkBar{top:74px !important}
+@media(min-width:960px){#bulkBar{top:72px !important}}
+.item .docs{margin-top:7px}
 </style>
 </head>
 <body>
@@ -286,6 +329,7 @@ nav button:hover{color:var(--navy)}
   <div id="dashHero"></div>
   <div class="kpis" id="kpis"></div>
   <div id="jobBreak"></div>
+  <div id="flowDash"></div>
 
   <div id="wrongSignBox"></div>
   <div id="deadlineBox"></div>
@@ -344,7 +388,7 @@ nav button:hover{color:var(--navy)}
 <!-- ============ LIST ============ -->
 <section class="page" id="pg-list">
   <div class="fbar">
-    <input type="search" id="fSearch" placeholder="ค้นหาชื่อกิจการ / เลขนิติบุคคล">
+    <input type="search" id="fSearch" placeholder="ค้นหากิจการ / เลขนิติบุคคล / Contact / หมายเหตุ">
     <select id="fJob"><option value="">ประเภทงาน: ทั้งหมด</option></select>
     <select id="fStatus">
       <option value="">สถานะ: ทั้งหมด</option>
@@ -459,6 +503,10 @@ nav button:hover{color:var(--navy)}
       <div class="ck"><input type="checkbox" id="f_inSystem"><span>เข้าระบบ (ยื่นภาษี)</span></div>
       <div class="ck"><input type="checkbox" id="f_signedFlag"><span>ลงชื่อแล้ว (ไม่ระบุวันที่)</span></div>
     </div>
+    <div class="frow half" id="tfacRow" style="display:none">
+      <div class="ck"><input type="checkbox" id="f_tfac"><span>หจก. นี้นับใน TFAC</span></div>
+      <div style="display:flex;align-items:center"><span style="font-size:11.5px;color:var(--muted);line-height:1.45">หจก. ไม่นับในการ์ด TFAC เว้นแต่ติ๊กช่องนี้ (ห้างใหญ่: ทุนเกิน 5 ล้าน / สินทรัพย์หรือรายได้เกิน 30 ล้าน) · เลือกรายได้เกิน 30 ล้านจะติ๊กให้เอง</span></div>
+    </div>
 
     <div class="fsec" id="feeSec">ค่าสอบบัญชี</div>
     <div class="frow half bk-only" style="display:none">
@@ -481,8 +529,24 @@ nav button:hover{color:var(--navy)}
     </div>
     <div style="font-size:11.5px;color:var(--muted);margin:-4px 2px 9px;line-height:1.5">ค่าแนะนำลูกค้า (ref) — ปกติให้เฉพาะ<b>ปีแรก</b>ที่พาลูกค้าใหม่เข้ามาให้เราตรวจ · กรอก % จะคิดจากราคาให้ หรือพิมพ์จำนวนเองก็ได้ · หักออกจาก “สุทธิของเรา” (ต่อปีถัดไประบบรีเซ็ตให้เป็น 0)</div>
     <div class="netbox" id="netBox">รับสุทธิ: ฿0</div>
+    <div class="fsec">ลงนามในนาม <span style="font-weight:400;color:var(--muted)">— เงินไหลไปที่ใคร</span></div>
+    <div class="frow half">
+      <div><label>ลงนามในนาม</label><select id="f_signAs"><option value="self">บุคคลอิสระ</option><option value="firm">บริษัท (สำนักงานสอบของเรา)</option><option value="other">สำนักงานอื่น</option></select></div>
+      <div id="signOfficeWrap" style="display:none"><label>ชื่อสำนักงานที่ลงนาม</label><input id="f_signOffice" list="dlOffice"></div>
+    </div>
+    <div class="frow" id="signerRow" style="display:none">
+      <div><label id="lbSignerPct">ค่าเซ็นผู้ลงนาม (% ของค่าสอบเต็ม)</label><input id="f_signerPct" type="number" inputmode="decimal" step="any" min="0" max="100" value="0"></div>
+      <div><label id="lbSignerFee">ค่าเซ็น 40(6) (บาท)</label><input id="f_signerFee" type="number" inputmode="decimal" step="any" min="0" value="0"></div>
+      <div><label>หัก ณ ที่จ่าย 3% ของค่าเซ็น</label><input id="f_signerWht" type="number" inputmode="decimal" step="any" min="0" value="0"></div>
+      <div class="ck"><input type="checkbox" id="f_signerPaid"><span id="lbSignerPaid">บริษัทจ่ายค่าเซ็นแล้ว</span></div>
+    </div>
+    <div class="frow half" id="signerPaidRow" style="display:none">
+      <div><label id="lbSignerPaidDate">วันที่บริษัทจ่ายค่าเซ็น</label><div class="dwrap"><input id="f_signerPaidDate" type="text" inputmode="numeric" placeholder="วว/ดด/ปปปป" autocomplete="off"><button type="button" class="dcal" onclick="openPick('f_signerPaidDate')" tabindex="-1"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button><input id="f_signerPaidDate_p" type="date" class="dhidden" tabindex="-1"></div></div>
+      <div></div>
+    </div>
+    <div class="netbox" id="flowBox" style="display:none;font-weight:500;line-height:1.7"></div>
     <div class="frow half" id="splitRow" style="display:none">
-      <div><label>ส่วนของ Poom (งบส่งต่อ)</label><input id="f_poomShare" type="number" inputmode="decimal" step="any" value="0"></div>
+      <div><label id="lbOwnerShare">ส่วนของ Poom (งบส่งต่อ)</label><input id="f_poomShare" type="number" inputmode="decimal" step="any" value="0"></div>
       <div><label>ส่วนของผู้สอบอื่น</label><input id="f_auditorShare" type="number" inputmode="decimal" step="any" value="0"></div>
     </div>
     <div class="frow half">
@@ -508,6 +572,7 @@ nav button:hover{color:var(--navy)}
   <datalist id="dlAuditor"></datalist>
   <datalist id="dlContact"></datalist>
   <datalist id="dlAssistant"></datalist>
+  <datalist id="dlOffice"></datalist>
 </section>
 
 <!-- ============ DATA ============ -->
@@ -529,6 +594,9 @@ nav button:hover{color:var(--navy)}
   <button class="dbtn" onclick="resetAll()"><span class="ico"></span><span><span class="t" style="color:var(--red)">ล้างข้อมูลทั้งหมด</span><br><span class="d">ลบทุกรายการและกลับไปใช้ข้อมูลตั้งต้นจาก Excel</span></span></button>
   <div class="lsum" id="dataStat"></div>
 
+  <h2>บริษัทสอบบัญชี (ลงนามในนามบริษัท)</h2>
+  <div class="card" id="firmBox"></div>
+
   <h2>จัดการรายชื่อ</h2>
   <div class="note" style="background:#f0f9ff;border-color:#bae6fd">รายชื่อที่โชว์เป็นตัวเลือกตอนกรอกฟอร์ม — ลบชื่อออกจากลิสต์ไม่กระทบงบที่บันทึกไปแล้ว และพิมพ์ชื่อใหม่ในฟอร์มได้เสมอ (จะถูกเพิ่มเข้าลิสต์อัตโนมัติ)</div>
   <div id="listMgr"></div>
@@ -546,7 +614,7 @@ nav button:hover{color:var(--navy)}
 
 <div id="unlock" style="display:none">
   <div class="ubox">
-    <div style="font-size:38px;margin-bottom:8px"></div>
+    <div style="margin-bottom:10px"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#0e5e6f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
     <h1>Audit Tracker</h1>
     <p id="unlockMsg">ใส่รหัสปลดล็อคเพื่อโหลดข้อมูลงบสอบบัญชี<br>(ใส่ครั้งแรกครั้งเดียว เครื่องนี้จะจำไว้)</p>
     <input id="pinInput" type="text" placeholder="ใส่รหัส PIN" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -578,11 +646,13 @@ function normalizeData(){
     auditors:[...new Set(records.map(r=>r.auditor).filter(Boolean))].sort(),
     contacts:[...new Set(records.map(r=>r.contact).filter(Boolean))].sort(),
     assistants:[...new Set(records.map(r=>r.assistantName).filter(Boolean))].sort()};
+  if(!lists.offices)lists.offices=[...new Set(records.map(r=>r.signOffice).filter(Boolean))].sort();
+  if(!lists.firm)lists.firm={name:'',start:'',pct:{}};
 }
 function mergeListsFromRecords(){
   normalizeData();
   const addTo=(arr,v)=>{if(v&&!arr.includes(v)){arr.push(v);arr.sort();}};
-  records.forEach(r=>{addTo(lists.auditors,r.auditor);addTo(lists.contacts,r.contact);addTo(lists.assistants,r.assistantName);});
+  records.forEach(r=>{addTo(lists.auditors,r.auditor);addTo(lists.contacts,r.contact);addTo(lists.assistants,r.assistantName);addTo(lists.offices,r.signOffice);});
 }
 
 const THM=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
@@ -592,13 +662,20 @@ const JT={audit:'สอบบัญชี',healthcheck:'Health Check',bookkeepin
 const JTBADGE={healthcheck:'b-blue',bookkeeping:'b-green',consult:'b-gray',register:'b-blue',broker:'b-amber'};
 const jt=r=>r.jobType||'audit';
 const isAudit=r=>jt(r)==='audit';
+/* TFAC: บริษัทนับทุกงาน · หจก. นับเฉพาะห้างใหญ่ (r.tfac ติ๊กเอง ไม่ระบุ = ดูจากรายได้เกิน 30 ล้าน) */
+const isPartner=c=>/^\s*(หจก|ห้างหุ้นส่วน)/.test(c||'');
+const bigRev=v=>/30–300|เกิน 300/.test(v||'');
+const countsTFAC=r=>isAudit(r)&&(!isPartner(r.company)||(typeof r.tfac==='boolean'?r.tfac:bigRev(r.revenue)));
 const fmtB=n=>'฿'+(Math.round(n)).toLocaleString('th-TH');
 const fmtN=n=>n.toLocaleString('th-TH');
+if(typeof Chart!=='undefined'){Chart.defaults.font.family="'IBM Plex Sans Thai',system-ui,sans-serif";Chart.defaults.color='#5d6b73';}
 function fmtD(s){if(!s)return'-';const iso=parseDateBE(s);if(!iso)return'-';const[y,m,d]=iso.split('-').map(Number);return d+' '+THM[m-1]+' '+String(y).slice(-2);}
 function todayBE(){const d=new Date();return (d.getFullYear()+543)+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 const beY=y=>(y>=1990&&y<2490)?y+543:y; // ปี ค.ศ. → พ.ศ.
+/* วันที่มีอยู่จริงในปฏิทินไหม (กัน 31/02, 29/02 ปีไม่อธิกสุรทิน) — y รับได้ทั้ง พ.ศ./ค.ศ. */
+const _validD=(y,mo,d)=>{const g=y>2400?y-543:y,t=new Date(g,mo-1,d);return t.getFullYear()===g&&t.getMonth()===mo-1&&t.getDate()===d;};
 /* แปลงวันที่รูปแบบใดๆ (ISO พ.ศ./ค.ศ., d/m/y, m/d/y, Date) → 'พ.ศ.-MM-DD' — แยก D/M vs M/D ด้วยเลข >12 */
-function parseDateBE(v){
+function parseDateBE(v,dmy){ // dmy=true: ช่องที่ผู้ใช้พิมพ์เอง → ตีความ วัน/เดือน/ปี เสมอ
   if(v==null||v==='')return'';
   if(v instanceof Date)return beY(v.getFullYear())+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0');
   const s=String(v).trim();
@@ -606,17 +683,18 @@ function parseDateBE(v){
   if(m)return beY(+m[1])+'-'+String(+m[2]).padStart(2,'0')+'-'+String(+m[3]).padStart(2,'0');
   if(/^\d{6}$|^\d{8}$/.test(s)){ // เลขติดกัน วว ดด ปป(ปป) เช่น 311268 หรือ 31122569 (มือถือคีย์แพดตัวเลข)
     const day=+s.slice(0,2),mon=+s.slice(2,4),ys=s.slice(4);let y=+ys;
-    if(mon>=1&&mon<=12&&day>=1&&day<=31){if(ys.length===2)y+=2500;y=beY(y);return y+'-'+String(mon).padStart(2,'0')+'-'+String(day).padStart(2,'0');}
+    if(mon>=1&&mon<=12&&day>=1&&day<=31){if(ys.length===2)y+=2500;y=beY(y);if(!_validD(y,mon,day))return'';return y+'-'+String(mon).padStart(2,'0')+'-'+String(day).padStart(2,'0');}
     return '';
   }
   m=s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);
   if(m){let a=+m[1],b=+m[2],y=+m[3],day,mon;const twoDig=m[3].length<=2;
     if(a>12){day=a;mon=b;}          // a>12 → a คือวัน (D/M)
     else if(b>12){mon=a;day=b;}     // b>12 → b คือวัน (M/D)
-    else if(twoDig){mon=a;day=b;}   // ปี 2 หลัก = ฟอร์แมตเก่า US → M/D
+    else if(twoDig&&!dmy){mon=a;day=b;}   // ปี 2 หลัก = ฟอร์แมตเก่า US → M/D
     else{day=a;mon=b;}              // ปี 4 หลัก = ฟอร์แมตใหม่ไทย → D/M
     if(mon<1||mon>12||day<1||day>31)return'';
     if(y<100)y+=2500; y=beY(y);
+    if(!_validD(y,mon,day))return'';
     return y+'-'+String(mon).padStart(2,'0')+'-'+String(day).padStart(2,'0');}
   return '';
 }
@@ -629,19 +707,48 @@ function isMonthEnd(v){const iso=parseDateBE(v);const m=iso.match(/^(\d{4})-(\d{
 function guessStmt(r){if(r.stmtType==='op'||r.stmtType==='liq')return r.stmtType;return (r.fyEnd&&!isMonthEnd(r.fyEnd))?'liq':'op';}
 const net=r=>(r.fee||0)+(r.incentive||0)-(r.wht||0);
 /* สุทธิของเรา = ส่วนของ Poom (กรณีส่งต่อ) หรือรับสุทธิ แล้วหักค่าจ้างผู้ช่วย */
-const poomNet=r=>((r.poomShare||r.auditorShare)?(r.poomShare||0):net(r))-(r.assistantFee||0)-(r.commission||0);
+/* ลงนามในนาม: self=บุคคลอิสระ (ค่าเริ่มต้น + ข้อมูลเก่าทั้งหมด), firm=บริษัทสอบบัญชีของเรา, other=สำนักงานอื่น */
+const SIGNAS={self:'บุคคลอิสระ',firm:'บริษัท',other:'สำนักงานอื่น'};
+const signAs=r=>(r&&(r.signAs==='firm'||r.signAs==='other'))?r.signAs:'self';
+const isSplit=r=>signAs(r)==='self'&&!isOwnerName(r.auditor)&&!!(r.poomShare||r.auditorShare); // ส่วนแบ่งนับเฉพาะงบส่งต่อ (Auditor ไม่ใช่เจ้าของ)
+const jobCost=r=>(r.assistantFee||0)+(r.commission||0);
+/* สุทธิของเรา · บุคคลอิสระ = รับสุทธิ (งบส่งต่อ = ส่วนของเรา) · บริษัท = ที่เหลือในบริษัท + ค่าเซ็นสุทธิถ้าเราเซ็นเอง
+   · สำนักงานอื่น = ค่าเซ็นสุทธิที่เขาจ่ายเรา · หักผู้ช่วย + ref ทุกกรณี (บริษัทจ่าย / ไม่เข้าบริษัท ผู้ลงนามจ่าย) */
+const poomNet=r=>{const ch=signAs(r),own=isOwnerName(r.auditor),sf=r.signerFee||0,sw=r.signerWht||0;
+  if(ch==='firm')return net(r)-sf-jobCost(r)+(own?sf-sw:0);
+  if(ch==='other')return own?net(r)-jobCost(r):0;   // ราคา = ยอดที่เราวางบิลสำนักงานนั้น
+  return (isSplit(r)?(r.poomShare||0):net(r))-jobCost(r);};
+/* กำไรบริษัทต่องาน (ก่อนภาษี · ภาษีที่ลูกค้าหักเป็นเครดิต ไม่ใช่ค่าใช้จ่าย) */
+const firmProfit=r=>signAs(r)==='firm'?(r.fee||0)+(r.incentive||0)-(r.signerFee||0)-jobCost(r):0;
+/* เงินได้ส่วนตัวของเจ้าของทะเบียน (ยื่นภาษีบุคคล) — นับตามวันที่ได้รับเงินจริง */
+function persIncome(r){const own=isOwnerName(r.auditor),ch=signAs(r);
+  if(ch==='self'){
+    if(own)return {src:'self',amt:(r.fee||0)+(r.incentive||0),wht:r.wht||0,paid:!!r.paid,date:r.paid?parseDateBE(r.datePaid):''};
+    if(isSplit(r))return {src:'split',amt:r.poomShare||0,wht:0,paid:!!r.paid,date:r.paid?parseDateBE(r.datePaid):''};
+    return null;}
+  if(!own)return null;
+  if(ch==='other')return {src:'other',amt:(r.fee||0)+(r.incentive||0),wht:r.wht||0,paid:!!r.paid,date:r.paid?parseDateBE(r.datePaid):''};
+  return {src:ch,amt:r.signerFee||0,wht:r.signerWht||0,paid:!!r.signerPaid,date:r.signerPaid?parseDateBE(r.signerPaidDate):''};}
+const firmCfg=()=>{normalizeData();return lists.firm;};
+const defaultSignAs=dn=>{const f=firmCfg();return (f.start&&dn&&dn>=f.start)?'firm':'self';};
+const defaultPct=a=>{const p=firmCfg().pct||{},k=isOwnerName(a)?OWNER:String(a||'').trim();return p[k]!=null?+p[k]:0;};
 const isSigned=r=>!!(r.dateSigned||r.signedFlag);
 /* เอกสาร 3 สถานะ: 'yes'=ได้แล้ว, 'no'=ค้าง, 'na'=ไม่ต้องใช้ (ช่องว่างใน Excel) */
 const docVal=(r,k)=>{const v=r.docs?r.docs[k]:undefined;return v===null?'na':(v?'yes':'no');};
 const docMissing=(r,k)=>docVal(r,k)==='no';
-const isPoom=r=>(r.auditor||'').trim().toLowerCase().replace(/^p'|^พี่|^คุณ/,'')==='poom'||!r.auditor;
+/* เจ้าของทะเบียน: งานที่ Auditor เป็นชื่อนี้ (หรือว่าง) = งานของเราเอง ไม่ใช่งบส่งต่อ · เว็บ clone เปลี่ยนแค่บรรทัดนี้ */
+const OWNER='Poom',OWNER_ALIASES=[];
+const isOwnerName=a=>{const s=(a||'').trim().toLowerCase().replace(/^(p'|พี่|คุณ|น้อง)\s*/,'');return !s||[OWNER,...OWNER_ALIASES].some(n=>n.toLowerCase()===s);};
+const isPoom=r=>isOwnerName(r.auditor);
 let curYear=null;
 
 function years(){return [...new Set(live().map(r=>r.year))].sort((a,b)=>b-a);}
 function yearRecs(){return live().filter(r=>r.year===curYear);}
 
 /* ================= toast / nav ================= */
-let toastT;function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2200);}
+let toastT;function toast(m,undo){const t=document.getElementById('toast');t.textContent=m;
+  if(undo){const b=document.createElement('button');b.textContent='เลิกทำ';b.onclick=()=>{t.classList.remove('on','act');undo();};t.appendChild(b);}
+  t.classList.toggle('act',!!undo);t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on','act'),undo?6500:2200);}
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{showPage(b.dataset.pg);}));
 function showPage(id){
   document.querySelectorAll('.page').forEach(p=>p.classList.toggle('show',p.id===id));
@@ -649,17 +756,17 @@ function showPage(id){
   if(id==='pg-dash')renderDash();
   if(id==='pg-list')renderList();
   if(id==='pg-contact')renderContactView();
-  if(id==='pg-data')renderDataStat();
+  if(id==='pg-data'){renderDataStat();renderFirmBox();}
   window.scrollTo(0,0);
 }
 
 /* ================= year selector ================= */
 function renderYearSel(){
   const ys=years();if(!ys.length)ys.push(new Date().getFullYear()+543);
-  if(!curYear||!ys.includes(curYear))curYear=ys[0];
+  if(!curYear||!ys.includes(curYear)){let sv=0;try{sv=+localStorage.getItem('demoTrackerYear')||0;}catch(e){}curYear=ys.includes(sv)?sv:ys[0];} // เปิดมาที่ปีที่เลือกไว้ครั้งก่อนของเครื่องนี้ ถ้ายังไม่เคยเลือก = ปีล่าสุด
   document.getElementById('yearSel').innerHTML=ys.map(y=>`<option value="${y}" ${y===curYear?'selected':''}>ปี ${y}</option>`).join('');
 }
-document.getElementById('yearSel').addEventListener('change',e=>{curYear=+e.target.value;renderDash();renderList();
+document.getElementById('yearSel').addEventListener('change',e=>{curYear=+e.target.value;try{localStorage.setItem('demoTrackerYear',curYear);}catch(e2){}renderDash();renderList();
   if(document.getElementById('pg-contact').classList.contains('show'))renderContactView();});
 
 /* ================= dashboard ================= */
@@ -668,7 +775,7 @@ function mkChart(id,cfg){if(typeof Chart==='undefined')return;if(charts[id])char
 /* ===== มุมผู้บริหาร (CEO) ===== */
 const AGM_MONTHS=4; // งบต้องเสร็จก่อนประชุมผู้ถือหุ้น ~4 เดือนหลังสิ้นรอบบัญชี (ประมาณการ)
 function fmtDateD(d){return d.getDate()+' '+THM[d.getMonth()]+' '+String(d.getFullYear()+543).slice(-2);}
-function deadlineOf(fyEnd){const iso=parseDateBE(fyEnd);const m=iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return null;return new Date(+m[1]-543,(+m[2]-1)+AGM_MONTHS,+m[3]);}
+function deadlineOf(fyEnd){const iso=parseDateBE(fyEnd);const m=iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return null;const y=+m[1]-543,mo=(+m[2]-1)+AGM_MONTHS;return new Date(y,mo,Math.min(+m[3],new Date(y,mo+1,0).getDate()));} // 31 ธ.ค. → 30 เม.ย. (ไม่ล้นไป 1 พ.ค.)
 /* ผิด compliance: ลงชื่อ (วันลงรายชื่อ) ก่อนวันแจ้ง/จองชื่อกับสภาฯ */
 function signedBeforeNotified(r){if(!r.dateSigned)return false;const s=parseDateBE(r.dateSigned),n=parseDateBE(r.dateNotified);return !!(s&&n&&s<n);}
 function renderWrongSign(rs){
@@ -718,7 +825,7 @@ function renderConc(rs){
   const tot=arr.reduce((s,x)=>s+x.fee,0)||1,topShare=Math.round(arr[0].fee/tot*100);
   const bar=x=>{const p=Math.round(x.fee/tot*100);return `<div style="margin-bottom:7px"><div style="display:flex;justify-content:space-between;font-size:12.5px;gap:8px"><span style="font-weight:600;min-width:0">${esc(x.c)} <span style="color:var(--muted)">(${fmtN(x.n)} งบ)</span></span><span style="font-weight:800;white-space:nowrap">${p}% · ${fmtB(x.fee)}</span></div><div style="height:7px;background:var(--bg);border-radius:4px;margin-top:4px;overflow:hidden"><div style="height:100%;width:${p}%;background:${p>=40?'var(--navy)':'var(--teal)'}"></div></div></div>`;};
   box.innerHTML=`<div class="card"><h2 style="margin:0 0 5px">กระจุกตัวลูกค้า (ปี ${curYear})</h2>
-    <div style="font-size:12px;color:${topShare>=40?'#c81e1e':'var(--muted)'};margin-bottom:9px">${topShare>=40?'':''}พึ่ง “${esc(arr[0].c)}” ${topShare}% ของค่าสอบทั้งปี${topShare>=40?' — เสี่ยงกระจุกตัว ควรกระจายฐานลูกค้า':''}</div>
+    <div style="font-size:12px;color:${topShare>=40?'#c81e1e':'var(--muted)'};margin-bottom:9px">พึ่ง “${esc(arr[0].c)}” ${topShare}% ของค่าสอบทั้งปี${topShare>=40?' — เสี่ยงกระจุกตัว ควรกระจายฐานลูกค้า':''}</div>
     ${arr.slice(0,5).map(bar).join('')}</div>`;
 }
 function renderRetention(rs){
@@ -734,24 +841,101 @@ function renderRetention(rs){
     ${show.map(r=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px"><div style="min-width:0"><b>${esc(r.company)}</b>${r.contact?' · <span style="color:var(--muted)">'+esc(r.contact)+'</span>':''}</div><div style="white-space:nowrap;color:var(--muted)">ปีก่อน ${fmtB(r.fee||0)}</div></div>`).join('')}
     ${churned.length>show.length?`<div style="font-size:11.5px;color:var(--muted);margin-top:7px">…และอีก ${churned.length-show.length} ราย</div>`:''}</div>`;
 }
+let flowYear=null;
+function renderFlowDash(rs){
+  const el=document.getElementById('flowDash');if(!el)return;
+  const card=(t,body)=>`<div class="card" style="margin-top:14px;border-top:2px solid var(--teal)"><div style="font-family:var(--font-display);font-weight:600;color:var(--navy);font-size:15px;margin-bottom:11px">${t}</div>${body}</div>`;
+  const row=(lb,v,strong,neg)=>`<tr${strong?' style="font-weight:800;border-top:2px solid var(--line)"':''}><td>${lb}</td><td class="r"${neg?' style="color:var(--red)"':''}>${v}</td></tr>`;
+  const note=t=>`<div style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.6">${t}</div>`;
+  const fname=firmCfg().name||'บริษัท';
+  let h='';
+  /* บริษัท — งานในทะเบียนปีนี้ที่ลงนามในนามบริษัท */
+  const fr=rs.filter(r=>signAs(r)==='firm');
+  if(fr.length){
+    const sum=f=>fr.reduce((a,r)=>a+f(r),0);
+    const rev=sum(r=>(r.fee||0)+(r.incentive||0)),payOwn=sum(r=>isOwnerName(r.auditor)?(r.signerFee||0):0),payOth=sum(r=>isOwnerName(r.auditor)?0:(r.signerFee||0));
+    const ast=sum(r=>r.assistantFee||0),com=sum(r=>r.commission||0),prof=rev-payOwn-payOth-ast-com,whtC=sum(r=>r.wht||0);
+    const unpaid=fr.filter(r=>!r.signerPaid&&(r.signerFee||0)>0),neg=fr.filter(r=>firmProfit(r)<0);
+    h+=card(`${esc(fname)} · ลงนามในนามบริษัท ปี ${curYear} (${fmtN(fr.length)} งาน)`,`<div class="tblwrap"><table style="width:100%;font-size:13px"><tbody>
+      ${row('รายได้ค่าสอบ (รวม Incentive)',fmtB(rev))}
+      ${row('หัก ค่าเซ็น 40(6) · '+esc(OWNER),'−'+fmtB(payOwn))}
+      ${payOth?row('หัก ค่าเซ็น 40(6) · ผู้สอบอื่น','−'+fmtB(payOth)):''}
+      ${ast?row('หัก ค่าผู้ช่วย','−'+fmtB(ast)):''}
+      ${com?row('หัก ค่า Ref','−'+fmtB(com)):''}
+      ${row('กำไรบริษัทก่อนภาษี',fmtB(prof),true,prof<0)}
+      ${row('ภาษีที่ลูกค้าหักไว้ (เครดิตใน ภ.ง.ด.50)',fmtB(whtC))}
+    </tbody></table></div>`+note(`ค้างจ่ายค่าเซ็น ${fmtN(unpaid.length)} งาน ${fmtB(unpaid.reduce((a,r)=>a+(r.signerFee||0),0))}${neg.length?` · <span style="color:var(--red)">บริษัทขาดทุน ${fmtN(neg.length)} งาน: ${neg.slice(0,5).map(r=>esc(r.company)).join(', ')}${neg.length>5?' …':''}</span>`:''}`));
+  }
+  /* ภาษีบุคคลของเจ้าของ — ปีปฏิทิน ตามวันที่ได้รับเงินจริง (ไม่ขึ้นกับปีทะเบียน) */
+  const au=document.getElementById('dashAuditor').value;
+  if(!au||isOwnerName(au)){
+    const inc=live().map(r=>({r,p:persIncome(r)})).filter(x=>x.p&&x.p.amt>0);
+    const yrs=[...new Set(inc.filter(x=>x.p.date).map(x=>+x.p.date.slice(0,4)))].sort((a,b)=>b-a);
+    if(yrs.length){
+      const thisY=+todayBE().slice(0,4);
+      if(!flowYear||!yrs.includes(flowYear))flowYear=yrs.includes(thisY)?thisY:yrs[0];
+      const yr=inc.filter(x=>x.p.date&&+x.p.date.slice(0,4)===flowYear);
+      const SRC={self:'บุคคลอิสระ (ลูกค้าจ่ายตรง)',firm:'ค่าเซ็นจาก '+fname,other:'ลงนามในสำนักงานอื่น (วางบิลส่วนแบ่ง)',split:'ส่วนแบ่งงานส่งต่อ'};
+      const rowsP=Object.keys(SRC).map(k=>{const g=yr.filter(x=>x.p.src===k),h1=g.filter(x=>+x.p.date.slice(5,7)<=6);
+        return {k,n:g.length,h1:h1.reduce((a,x)=>a+x.p.amt,0),all:g.reduce((a,x)=>a+x.p.amt,0),wht:g.reduce((a,x)=>a+x.p.wht,0)};}).filter(x=>x.n);
+      const T=rowsP.reduce((a,x)=>({h1:a.h1+x.h1,all:a.all+x.all,wht:a.wht+x.wht}),{h1:0,all:0,wht:0});
+      const pend=inc.filter(x=>!x.p.paid),noDate=inc.filter(x=>x.p.paid&&!x.p.date);
+      const ysel=`<select onchange="flowYear=+this.value;renderDash()" style="margin-left:8px;padding:3px 6px;font-size:13px">${yrs.map(y=>`<option value="${y}"${y===flowYear?' selected':''}>${y}</option>`).join('')}</select>`;
+      h+=card(`เงินได้ส่วนตัวของ ${esc(OWNER)} · ยื่นภาษีบุคคล ปี${ysel}`,`<div class="tblwrap"><table style="width:100%;font-size:13px">
+        <thead><tr><th style="text-align:left">แหล่งเงินได้</th><th class="r">ม.ค.–มิ.ย. (ภ.ง.ด.94)</th><th class="r">ทั้งปี (ภ.ง.ด.90)</th><th class="r">ภาษีถูกหักไว้</th></tr></thead>
+        <tbody>${rowsP.map(x=>`<tr><td style="font-weight:600">${esc(SRC[x.k])} <span style="color:var(--muted);font-weight:400">· ${fmtN(x.n)} งาน</span></td><td class="r">${fmtB(x.h1)}</td><td class="r">${fmtB(x.all)}</td><td class="r">${fmtB(x.wht)}</td></tr>`).join('')}</tbody>
+        <tfoot><tr style="border-top:2px solid var(--line);font-weight:800"><td>รวม</td><td class="r">${fmtB(T.h1)}</td><td class="r" style="color:var(--teal)">${fmtB(T.all)}</td><td class="r">${fmtB(T.wht)}</td></tr></tfoot>
+      </table></div>`+note(`นับตาม<b>วันที่ได้รับเงินจริง</b> (ภาษีบุคคลใช้เกณฑ์เงินสด) ไม่ใช่ปีทะเบียนงบ · ยอดก่อนหักค่าใช้จ่าย · ยังไม่ได้รับ ${fmtN(pend.length)} งาน ${fmtB(pend.reduce((a,x)=>a+x.p.amt,0))}${noDate.length?` · <span style="color:var(--red)">รับแล้วแต่ไม่มีวันที่ ${fmtN(noDate.length)} งาน (ไม่ได้นับ)</span>`:''}`));
+      /* ภ.ง.ด.3 ของบริษัท: ค่าเซ็นที่จ่ายผู้ลงนามทุกคนในปีเดียวกัน แยกรายเดือน */
+      const p3=live().filter(r=>signAs(r)==='firm'&&r.signerPaid&&(r.signerFee||0)>0).map(r=>({r,d:parseDateBE(r.signerPaidDate)})).filter(x=>x.d&&+x.d.slice(0,4)===flowYear);
+      if(p3.length){
+        const bm={};p3.forEach(x=>{const m=+x.d.slice(5,7),k=m+'|'+(x.r.auditor||OWNER);(bm[k]=bm[k]||{m,a:x.r.auditor||OWNER,n:0,fee:0,wht:0});bm[k].n++;bm[k].fee+=x.r.signerFee||0;bm[k].wht+=x.r.signerWht||0;});
+        const L=Object.values(bm).sort((a,b)=>a.m-b.m||a.a.localeCompare(b.a,'th'));
+        h+=card(`${esc(fname)} · ค่าเซ็นที่จ่ายผู้ลงนาม (ภ.ง.ด.3) ปี ${flowYear}`,`<div class="tblwrap"><table style="width:100%;font-size:13px">
+          <thead><tr><th style="text-align:left">เดือนที่จ่าย</th><th style="text-align:left">ผู้ลงนาม</th><th class="r">งาน</th><th class="r">ค่าเซ็น</th><th class="r">หัก 3% นำส่ง</th></tr></thead>
+          <tbody>${L.map(x=>`<tr><td>${THM[x.m-1]}</td><td>${esc(x.a)}</td><td class="r">${fmtN(x.n)}</td><td class="r">${fmtB(x.fee)}</td><td class="r">${fmtB(x.wht)}</td></tr>`).join('')}</tbody></table></div>`+note('ยื่น ภ.ง.ด.3 ภายในวันที่ 7 ของเดือนถัดไป และออกใบ 50 ทวิ ให้ผู้ลงนาม'));
+      }
+    }
+  }
+  el.innerHTML=h;
+}
+function renderFirmBox(){
+  const el=document.getElementById('firmBox');if(!el)return;
+  const f=firmCfg(),auds=[...new Set([OWNER,...(lists.auditors||[]).filter(a=>!isOwnerName(a))])];
+  el.innerHTML=`<div style="font-size:12.5px;color:var(--muted);line-height:1.6;margin-bottom:10px">ใช้เป็นค่าเริ่มต้นตอนเพิ่มงบ แก้รายงานได้เสมอ · งานเดิมทั้งหมดเป็น “บุคคลอิสระ” · ใส่วันที่เริ่มแล้ว งานที่แจ้งตั้งแต่วันนั้นจะตั้งเป็น “บริษัท” ให้เอง</div>
+    <div class="frow half"><div><label>ชื่อบริษัท</label><input id="firm_name" value="${esc(f.name||'')}" placeholder="ชื่อบริษัทสอบบัญชี"></div>
+      <div><label>เริ่มลงนามในนามบริษัท (วันที่แจ้งตั้งแต่)</label><input id="firm_start" inputmode="numeric" value="${f.start?fmtDMY(f.start):''}" placeholder="วว/ดด/ปปปป · ว่าง = ยังไม่ใช้"></div></div>
+    <label style="margin-top:4px">% ค่าเซ็นเริ่มต้นของแต่ละผู้ลงนาม (ของค่าสอบเต็ม 0–100)</label>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-bottom:10px">${auds.map(a=>`<div><label style="font-weight:600">${esc(a)}</label><input type="number" inputmode="decimal" min="0" max="100" step="any" class="firm_pct" data-aud="${esc(a)}" value="${f.pct&&f.pct[a]!=null?f.pct[a]:''}" placeholder="—"></div>`).join('')}</div>
+    <div class="btnrow"><button class="btn btn-p" onclick="saveFirm()">บันทึกการตั้งค่าบริษัท</button></div>`;
+}
+function saveFirm(){
+  const st=F('firm_start').value.trim(),iso=st?parseDateBE(st,true):'';
+  if(st&&!iso){toast('วันที่ไม่ถูกต้อง — ใช้ วว/ดด/ปปปป (พ.ศ.)');return;}
+  const pct={};let bad=false;
+  document.querySelectorAll('.firm_pct').forEach(i=>{const v=i.value.trim();if(v==='')return;const n=+v;if(!(n>=0&&n<=100)){bad=true;return;}pct[i.dataset.aud]=n;});
+  if(bad){toast('% ค่าเซ็นต้องอยู่ระหว่าง 0–100');return;}
+  normalizeData();lists.firm={name:F('firm_name').value.trim(),start:iso,pct};lists.updatedAt=Date.now();save();renderFirmBox();toast('บันทึกการตั้งค่าบริษัทแล้ว');
+}
 function renderDash(){
   const all=yearRecs();
   const sel=document.getElementById('dashAuditor');
   const cur=sel.value;
-  const auds=[...new Set(all.map(r=>r.auditor||'Poom'))].sort();
+  const auds=[...new Set(all.map(r=>r.auditor||OWNER))].sort();
   sel.innerHTML='<option value="">Auditor ทั้งหมด</option>'+auds.map(a=>`<option>${esc(a)}</option>`).join('');
   if(auds.includes(cur))sel.value=cur;
-  const rs=sel.value?all.filter(r=>(r.auditor||'Poom')===sel.value):all;
+  const rs=sel.value?all.filter(r=>(r.auditor||OWNER)===sel.value):all;
   const auditRs=rs.filter(isAudit);            // KPI ลงนาม/TFAC นับเฉพาะงานสอบ
   const signed=auditRs.filter(isSigned);
   const paidAmt=rs.filter(r=>r.paid).reduce((s,r)=>s+net(r),0);
   const unpaidAmt=rs.filter(r=>!r.paid).reduce((s,r)=>s+net(r),0);
   const totFee=rs.reduce((s,r)=>s+(r.fee||0),0);
   const pct=auditRs.length?Math.round(signed.length/auditRs.length*100):0;
-  const assistTot=rs.reduce((s,r)=>s+(r.assistantFee||0)+(r.auditorShare||0),0);
+  const assistTot=rs.reduce((s,r)=>s+(r.assistantFee||0)+(isSplit(r)?(r.auditorShare||0):0)+(signAs(r)==='firm'&&!isOwnerName(r.auditor)?(r.signerFee||0):0),0);
   const poomTot=rs.reduce((s,r)=>s+poomNet(r),0);
   const netTot=rs.reduce((s,r)=>s+net(r),0);
-  const inTFAC=auditRs.filter(r=>parseDateBE(r.dateNotified));   // เข้าระบบ TFAC = มีวันแจ้ง (เฉพาะงานสอบ)
+  const tfacRs=auditRs.filter(countsTFAC),ptnOut=auditRs.length-tfacRs.length; // หจก. เล็กไม่นับ TFAC
+  const inTFAC=tfacRs.filter(r=>parseDateBE(r.dateNotified));   // เข้าระบบ TFAC = มีวันแจ้ง (เฉพาะงานสอบที่นับ TFAC)
   const inTFACSigned=inTFAC.filter(isSigned);
   /* hero band — โมเมนต์สรุป */
   const paidPoom=rs.filter(r=>r.paid).reduce((s,r)=>s+poomNet(r),0);
@@ -771,17 +955,13 @@ function renderDash(){
       </div>
     </div></div>`;
   document.getElementById('kpis').innerHTML=`
-    <div class="kpi"><div class="lb">งบทั้งหมด</div><div class="v">${fmtN(rs.length)}</div><div class="sub">ปี ${curYear}</div></div>
     <div class="kpi gd"><div class="lb">ลงชื่อแล้ว</div><div class="v">${fmtN(signed.length)}</div><div class="sub">${pct}% ของงานสอบ</div></div>
     <div class="kpi am"><div class="lb">รอลงชื่อ</div><div class="v">${fmtN(auditRs.length-signed.length)}</div><div class="sub">เฉพาะงานสอบ</div></div>
-    <div class="kpi bl"><div class="lb">ค่าสอบรวม</div><div class="v">${fmtB(totFee)}</div><div class="sub">ก่อนหักภาษี</div></div>
     <div class="kpi gd"><div class="lb">รับเงินแล้ว</div><div class="v">${fmtB(paidAmt)}</div><div class="sub">${fmtN(rs.filter(r=>r.paid).length)} งบ</div></div>
     <div class="kpi rd"><div class="lb">ค้างรับเงิน</div><div class="v">${fmtB(unpaidAmt)}</div><div class="sub">${fmtN(rs.filter(r=>!r.paid).length)} งบ</div></div>
     <div class="kpi am"><div class="lb">จ่ายผู้ช่วย+ส่วนแบ่ง</div><div class="v">${fmtB(assistTot)}</div><div class="sub">ค่าผู้ช่วย + ผู้สอบอื่น</div></div>
-    <div class="kpi bl"><div class="lb">สุทธิของเรา</div><div class="v">${fmtB(poomTot)}</div><div class="sub">ทั้งปี หลังหักผู้ช่วย/ส่วนแบ่ง</div></div>
-    <div class="kpi gd"><div class="lb">สุทธิรับแล้ว</div><div class="v">${fmtB(rs.filter(r=>r.paid).reduce((s,r)=>s+poomNet(r),0))}</div><div class="sub">สุทธิของเรา เฉพาะรับเงินแล้ว</div></div>
     <div class="kpi bl"><div class="lb">เฉลี่ยรับสุทธิ/งบ</div><div class="v">${fmtB(rs.length?netTot/rs.length:0)}</div><div class="sub">รับสุทธิรวม ÷ ${fmtN(rs.length)} งบ</div></div>
-    <div class="kpi"><div class="lb">เข้าระบบ TFAC</div><div class="v">${fmtN(inTFAC.length)}</div><div class="sub">มีวันแจ้งแล้ว · ${auditRs.length?Math.round(inTFAC.length/auditRs.length*100):0}% ของงานสอบ</div></div>
+    <div class="kpi"><div class="lb">เข้าระบบ TFAC</div><div class="v">${fmtN(inTFAC.length)}</div><div class="sub">มีวันแจ้งแล้ว · ${tfacRs.length?Math.round(inTFAC.length/tfacRs.length*100):0}% ของงานสอบ${ptnOut?' · ไม่รวม หจก. '+fmtN(ptnOut)+' งาน':''}</div></div>
     <div class="kpi gd"><div class="lb">TFAC · ลงนามแล้ว</div><div class="v">${fmtN(inTFACSigned.length)}</div><div class="sub">${inTFAC.length?Math.round(inTFACSigned.length/inTFAC.length*100):0}% ของที่เข้า TFAC</div></div>`;
 
   /* ===== รายได้แยกตามประเภทงาน (แสดงเมื่อมีมากกว่า 1 ประเภท) ===== */
@@ -791,8 +971,10 @@ function renderDash(){
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">${byType.map(x=>`<div style="border:1px solid var(--line);border-top:2px solid var(--teal);padding:12px 13px;background:var(--bg)"><div style="font-size:12px;color:var(--muted);font-weight:600">${esc(JT[x.k])}</div><div style="font-family:var(--font-display);font-size:23px;font-weight:700;color:var(--navy);margin:3px 0">${fmtB(x.net)}</div><div style="font-size:11.5px;color:var(--muted)">${fmtN(x.n)} งาน · ค่าบริการ ${fmtB(x.fee)}</div></div>`).join('')}</div>
   </div>` : '';
 
+  renderFlowDash(rs);
+
   /* ===== มุมผู้บริหาร (CEO) ===== */
-  const rsAll=sel.value?live().filter(r=>(r.auditor||'Poom')===sel.value):live();
+  const rsAll=sel.value?live().filter(r=>(r.auditor||OWNER)===sel.value):live();
   renderWrongSign(rsAll);renderDeadline(rsAll);renderYoY(rsAll);renderConc(rs);renderRetention(rsAll);
 
   /* month chart */
@@ -803,8 +985,8 @@ function renderDash(){
     if(dn){const m=+dn.split('-')[1];if(m>=1&&m<=12)nM[m-1]++;}
   });
   mkChart('chMonth',{type:'bar',data:{labels:THM,datasets:[
-    {label:'ลงชื่อแล้ว',data:sM,backgroundColor:'#0e9f8a',borderRadius:5},
-    {label:'งานเข้า (แจ้ง)',data:nM,backgroundColor:'#c3d5e2',borderRadius:5}]},
+    {label:'ลงชื่อแล้ว',data:sM,backgroundColor:'#1a8a9a',borderRadius:2},
+    {label:'งานเข้า (แจ้ง)',data:nM,backgroundColor:'#c9dde0',borderRadius:2}]},
     options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:12,font:{family:'IBM Plex Sans Thai'}}}},scales:{y:{beginAtZero:true,ticks:{precision:0}}}}});
 
   /* paid-by-month chart */
@@ -815,8 +997,8 @@ function renderDash(){
     pm[idx]+=net(r);pn[idx]+=poomNet(r);
   });
   mkChart('chPaidMonth',{type:'bar',data:{labels:[...THM,'ไม่ระบุวัน'],datasets:[
-    {label:'รับสุทธิ',data:pm.map(v=>Math.round(v)),backgroundColor:'#155a85',borderRadius:5},
-    {label:'สุทธิของเรา (หักผู้ช่วย/ส่วนแบ่ง)',data:pn.map(v=>Math.round(v)),backgroundColor:'#0e9f8a',borderRadius:5}]},
+    {label:'รับสุทธิ',data:pm.map(v=>Math.round(v)),backgroundColor:'#0e5e6f',borderRadius:2},
+    {label:'สุทธิของเรา (หักผู้ช่วย/ส่วนแบ่ง)',data:pn.map(v=>Math.round(v)),backgroundColor:'#5cc4c8',borderRadius:2}]},
     options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:12,font:{family:'IBM Plex Sans Thai'}}},
       tooltip:{callbacks:{label:c=>c.dataset.label+': ฿'+c.parsed.y.toLocaleString('th-TH')}}},
       scales:{y:{beginAtZero:true,ticks:{callback:v=>(v/1000)+'k'}}}}});
@@ -826,14 +1008,14 @@ function renderDash(){
   document.getElementById('paidMonthTbl').innerHTML=pmRows.length?`<div class="card tblwrap">
     <table style="width:100%;font-size:13px">
       <thead><tr><th style="text-align:left">เดือนที่รับเงิน</th><th class="r">รับสุทธิ</th><th class="r">สุทธิของเรา</th></tr></thead>
-      <tbody>${pmRows.map(x=>`<tr><td style="font-weight:600">${x.lb}</td><td class="r">${fmtB(x.net)}</td><td class="r" style="font-weight:800;color:#0e9f8a">${fmtB(x.our)}</td></tr>`).join('')}</tbody>
-      <tfoot><tr style="border-top:2px solid var(--line);font-weight:800"><td>รวมทั้งปี</td><td class="r">${fmtB(pmTot)}</td><td class="r" style="color:#0e9f8a">${fmtB(pnTot)}</td></tr></tfoot>
+      <tbody>${pmRows.map(x=>`<tr><td style="font-weight:600">${x.lb}</td><td class="r">${fmtB(x.net)}</td><td class="r" style="font-weight:800;color:var(--teal)">${fmtB(x.our)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr style="border-top:2px solid var(--line);font-weight:800"><td>รวมทั้งปี</td><td class="r">${fmtB(pmTot)}</td><td class="r" style="color:var(--teal)">${fmtB(pnTot)}</td></tr></tfoot>
     </table></div>`:'';
 
   /* auditor chart */
-  const byA={};rs.forEach(r=>{const a=r.auditor||'Poom';byA[a]=(byA[a]||0)+1;});
+  const byA={};rs.forEach(r=>{const a=r.auditor||OWNER;byA[a]=(byA[a]||0)+1;});
   const aKeys=Object.keys(byA).sort((a,b)=>byA[b]-byA[a]);
-  mkChart('chAuditor',{type:'doughnut',data:{labels:aKeys.map(k=>`${k} (${byA[k]})`),datasets:[{data:aKeys.map(k=>byA[k]),backgroundColor:['#155a85','#0e9f8a','#c27803','#8b5cf6','#e02424','#64748b']}]},
+  mkChart('chAuditor',{type:'doughnut',data:{labels:aKeys.map(k=>`${k} (${byA[k]})`),datasets:[{data:aKeys.map(k=>byA[k]),backgroundColor:['#0e5e6f','#1a8a9a','#5cc4c8','#b4501b','#8aa0a8','#d9a441']}]},
     options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:12,font:{family:'IBM Plex Sans Thai'}}}}}});
 
   /* money chart */
@@ -844,7 +1026,7 @@ function renderDash(){
     else if(r.paid)g['รับเงินแล้ว ยังไม่ลงชื่อ']++;
     else g['รอทั้งคู่']++;
   });
-  mkChart('chMoney',{type:'doughnut',data:{labels:Object.keys(g).map(k=>`${k} (${g[k]})`),datasets:[{data:Object.values(g),backgroundColor:['#0e9f6e','#e02424','#1a56db','#9ca3af']}]},
+  mkChart('chMoney',{type:'doughnut',data:{labels:Object.keys(g).map(k=>`${k} (${g[k]})`),datasets:[{data:Object.values(g),backgroundColor:['#1a8a9a','#b4501b','#5cc4c8','#c9d6da']}]},
     options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:12,font:{family:'IBM Plex Sans Thai'}}}}}});
 
   /* doc chips (among signed) — กดเพื่อกางรายละเอียดราย Contact */
@@ -917,12 +1099,14 @@ function renderCust(){
 }
 
 /* ===== Pivot จัดเอง ===== */
+const _moOf=v=>{const i=parseDateBE(v);return i?+i.split('-')[1]:0;};
 const PIV_DIMS={
   contact:{lb:'Contact ลูกค้า',get:r=>r.contact||'(ไม่ระบุ)'},
-  auditor:{lb:'Auditor',get:r=>r.auditor||'Poom'},
+  auditor:{lb:'Auditor',get:r=>r.auditor||OWNER},
+  signAs:{lb:'ลงนามในนาม',get:r=>signAs(r)==='other'?'สำนักงานอื่น: '+(r.signOffice||'-'):SIGNAS[signAs(r)]},
   month:{lb:'รอบเดือน',get:r=>r.month?'รอบเดือน '+r.month:'(ไม่ระบุ)',ord:r=>r.month||99},
-  signMonth:{lb:'เดือนที่ลงชื่อ',get:r=>r.dateSigned?THM[+r.dateSigned.split('-')[1]-1]:(r.signedFlag?'ลงชื่อ(ไม่ระบุวัน)':'(ยังไม่ลงชื่อ)'),ord:r=>r.dateSigned?+r.dateSigned.split('-')[1]:(r.signedFlag?98:99)},
-  paidMonth:{lb:'เดือนที่รับเงิน',get:r=>r.datePaid?THM[+r.datePaid.split('-')[1]-1]:(r.paid?'รับแล้ว(ไม่ระบุวัน)':'(ยังไม่รับ)'),ord:r=>r.datePaid?+r.datePaid.split('-')[1]:(r.paid?98:99)},
+  signMonth:{lb:'เดือนที่ลงชื่อ',get:r=>_moOf(r.dateSigned)?THM[_moOf(r.dateSigned)-1]:(isSigned(r)?'ลงชื่อ(ไม่ระบุวัน)':'(ยังไม่ลงชื่อ)'),ord:r=>_moOf(r.dateSigned)||(isSigned(r)?98:99)},
+  paidMonth:{lb:'เดือนที่รับเงิน',get:r=>_moOf(r.datePaid)?THM[_moOf(r.datePaid)-1]:(r.paid?'รับแล้ว(ไม่ระบุวัน)':'(ยังไม่รับ)'),ord:r=>_moOf(r.datePaid)||(r.paid?98:99)},
   signStatus:{lb:'สถานะลงชื่อ',get:r=>isSigned(r)?'ลงชื่อแล้ว':'รอลงชื่อ'},
   payStatus:{lb:'สถานะเงิน',get:r=>r.paid?'รับเงินแล้ว':'ค้างรับ'},
   inSystem:{lb:'เข้าระบบ',get:r=>r.inSystem?'เข้าระบบ':'ไม่เข้าระบบ'},
@@ -932,6 +1116,8 @@ const PIV_DIMS={
 };
 const PIV_VALS={
   count:{lb:'จำนวนงบ',agg:'sum',get:r=>1},
+  signerFee:{lb:'ค่าเซ็นผู้ลงนาม',agg:'sum',get:r=>signAs(r)==='firm'?(r.signerFee||0):0},
+  firmProfit:{lb:'กำไรบริษัท',agg:'sum',get:r=>firmProfit(r)},
   fee:{lb:'ราคา',agg:'sum',get:r=>r.fee||0},
   wht:{lb:'หัก ณ ที่จ่าย',agg:'sum',get:r=>r.wht||0},
   net:{lb:'รับสุทธิ',agg:'sum',get:net},
@@ -1137,7 +1323,7 @@ function filterVals(){
   };
 }
 function passF(r,p,except){
-  if(except!=='q'&&p.q&&!(r.company.toLowerCase().includes(p.q)||(r.taxId||'').includes(p.q)))return false;
+  if(except!=='q'&&p.q&&![r.company,r.taxId,r.contact,r.note,r.auditor].some(v=>String(v||'').toLowerCase().includes(p.q)))return false;
   if(except!=='jb'&&p.jb&&jt(r)!==p.jb)return false;
   if(except!=='st'){
     if(p.st==='unsigned'&&isSigned(r))return false;
@@ -1146,7 +1332,7 @@ function passF(r,p,except){
     if(p.st==='paid'&&!r.paid)return false;
     if(p.st==='signed_unpaid'&&!(isSigned(r)&&!r.paid))return false;
   }
-  if(except!=='au'&&p.au&&(r.auditor||'Poom')!==p.au)return false;
+  if(except!=='au'&&p.au&&(r.auditor||OWNER)!==p.au)return false;
   if(except!=='co'&&p.co&&r.contact!==p.co)return false;
   if(except!=='mo'&&p.mo&&String(r.month)!==p.mo)return false;
   if(except!=='dk'&&p.dk&&!docMissing(r,p.dk))return false;
@@ -1166,7 +1352,7 @@ function fillFilterOpts(){
     el.value=keys.includes(cur)?cur:'';
   };
   facet('fJob','jb',r=>jt(r),'ประเภทงาน: ทั้งหมด',v=>JT[v]||v);
-  facet('fAuditor','au',r=>r.auditor||'Poom','Auditor: ทั้งหมด');
+  facet('fAuditor','au',r=>r.auditor||OWNER,'Auditor: ทั้งหมด');
   facet('fContact','co',r=>r.contact,'Contact: ทั้งหมด');
   facet('fMonth','mo',r=>r.month?String(r.month):'','เดือน(รอบ): ทั้งหมด',v=>'รอบเดือน '+v);
   /* doc filter: นับจำนวนที่ "ขาด" แต่ละอย่าง */
@@ -1208,7 +1394,9 @@ function renderList(){
         ${!isAudit(r)?`<span class="badge ${JTBADGE[jt(r)]||'b-gray'}">${JT[jt(r)]}</span>`:''}
         ${isAudit(r)?`<span class="badge ${isSigned(r)?'b-green':'b-amber'}">${isSigned(r)?'ลงชื่อ'+(r.dateSigned?' '+fmtD(r.dateSigned):'แล้ว (ไม่ระบุวัน)'):'รอลงชื่อ'}</span>`:''}
         <span class="badge ${r.paid?'b-green':'b-red'}">${r.paid?'รับเงินแล้ว':'ค้าง '+fmtN(Math.round(net(r)))}</span>
-        <span class="badge b-blue">${esc(r.auditor||'Poom')}</span>
+        <span class="badge b-blue">${esc(r.auditor||OWNER)}</span>
+        ${signAs(r)!=='self'?`<span class="badge ${signAs(r)==='firm'?'b-green':'b-amber'}">${signAs(r)==='firm'?'ในนามบริษัท':'ลงนามที่ '+esc(r.signOffice||'สำนักงานอื่น')}</span>`:''}
+        ${firmProfit(r)<0?'<span class="badge b-red">บริษัทขาดทุนงานนี้</span>':''}
         ${r.contact?`<span class="badge b-gray">${esc(r.contact)}</span>`:''}
         ${r.month?`<span class="badge b-gray">รอบ ด.${r.month}</span>`:''}
         ${isAudit(r)&&r.opinion?`<span class="badge b-amber">${esc(r.opinion)}</span>`:''}
@@ -1217,14 +1405,14 @@ function renderList(){
         ${isAudit(r)&&guessStmt(r)==='liq'?'<span class="badge b-red">งบเลิกกิจการ</span>':''}
         ${isAudit(r)&&signedBeforeNotified(r)?'<span class="badge b-red">ลงชื่อก่อนจองชื่อ</span>':''}
       </div>
-      <div class="dts">แจ้ง ${fmtD(r.dateNotified)} · งบปี ${fmtD(r.fyEnd)}${jt(r)==='bookkeeping'&&r.bkMonthly?' · '+fmtB(r.bkMonthly)+'/ด. × '+(r.bkMonths||0)+' ด.':''}${r.datePaid?' · รับเงิน '+fmtD(r.datePaid):''}${r.incentive?' · Incentive '+fmtB(r.incentive):''}${r.assistantFee?' · ผู้ช่วย '+fmtB(r.assistantFee)+(r.assistantName?' ('+esc(r.assistantName)+')':''):''}${r.commission?' · ค่า ref '+fmtB(r.commission)+(r.commissionPct?' ('+r.commissionPct+'%)':''):''}${r.auditorShare?' · แบ่งผู้สอบ '+fmtB(r.auditorShare)+' / เรา '+fmtB(r.poomShare||0):''}${r.note?' · '+esc(r.note):''}</div>
+      <div class="dts">แจ้ง ${fmtD(r.dateNotified)} · งบปี ${fmtD(r.fyEnd)}${jt(r)==='bookkeeping'&&r.bkMonthly?' · '+fmtB(r.bkMonthly)+'/ด. × '+(r.bkMonths||0)+' ด.':''}${r.datePaid?' · รับเงิน '+fmtD(r.datePaid):''}${r.incentive?' · Incentive '+fmtB(r.incentive):''}${r.assistantFee?' · ผู้ช่วย '+fmtB(r.assistantFee)+(r.assistantName?' ('+esc(r.assistantName)+')':''):''}${r.commission?' · ค่า ref '+fmtB(r.commission)+(r.commissionPct?' ('+r.commissionPct+'%)':''):''}${isSplit(r)&&r.auditorShare?' · แบ่งผู้สอบ '+fmtB(r.auditorShare)+' / เรา '+fmtB(r.poomShare||0):''}${signAs(r)==='firm'&&r.signerFee?' · ค่าเซ็น '+fmtB(r.signerFee)+(r.signerPct?' ('+r.signerPct+'%)':'')+(r.signerPaid?' จ่ายแล้ว':' ค้างจ่าย'):''}${r.note?' · '+esc(r.note):''}</div>
       <div class="docs">${docs}</div>
       ${selMode?'':`<div class="acts">
         ${isAudit(r)&&!isSigned(r)?`<button class="a-sign" onclick="quickSign('${r.id}')">ลงชื่อวันนี้</button>`:''}
         ${!r.paid?`<button class="a-paid" onclick="quickPaid('${r.id}')">รับเงินแล้ว</button>`:''}
         <button class="a-edit" onclick="editRec('${r.id}')">แก้ไข</button>
-        <button class="a-edit" style="background:#e0f2fe;color:#075985" title="ลูกค้าจ้างต่อ — ขึ้นปีงบใหม่ (Rollforward) รีเซ็ตวันที่/เงิน" onclick="dupNextYear('${r.id}')">ต่อปีหน้า</button>
-        <button class="a-edit" style="background:#fef3c7;color:#92400e" title="ส่งล่าช้า ลงนามปีหน้า — คัดลอกทั้งหมด ปีงบเดิม" onclick="dupSameYear('${r.id}')">ยกไปปีหน้า</button>
+        <button class="a-edit" title="ลูกค้าจ้างต่อ — ขึ้นปีงบใหม่ (Rollforward) รีเซ็ตวันที่/เงิน" onclick="dupNextYear('${r.id}')">ต่อปีหน้า</button>
+        <button class="a-edit" title="ส่งล่าช้า ลงนามปีหน้า — คัดลอกทั้งหมด ปีงบเดิม" onclick="dupSameYear('${r.id}')">ยกไปปีหน้า</button>
         <button class="a-del" onclick="delRec('${r.id}')" title="ลบ"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m4 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>
       </div>`}</div>`;
   }).join('')||'<div class="card" style="text-align:center;color:var(--muted)">ไม่พบรายการ</div>';
@@ -1264,9 +1452,9 @@ function updateSelUI(){
 function selRecs(){return [...selected].map(findRec).filter(r=>r&&!r.deleted);}
 function afterBulk(msg){selected.clear();save();renderList();
   const pg=document.querySelector('.page.show').id;if(pg==='pg-dash')renderDash();toast(msg);}
-function bulkDate(){return parseDateBE(F('bulkDate').value)||todayBE();} // ว่าง=วันนี้
+function bulkDate(){return parseDateBE(F('bulkDate').value,true)||todayBE();} // ว่าง=วันนี้
 function bulkSign(){
-  const rs=selRecs().filter(r=>!isSigned(r));
+  const rs=selRecs().filter(r=>isAudit(r)&&!isSigned(r)); // งานที่ไม่ใช่งานสอบไม่มีการลงชื่อ
   if(!rs.length){toast('ไม่มีงบที่ต้องลงชื่อในรายการที่เลือก');return;}
   const d=bulkDate();
   if(!confirm('ลงชื่อ '+rs.length+' งบ วันที่ '+fmtD(d)+'?'))return;
@@ -1302,16 +1490,20 @@ function bulkDelete(){
 }
 document.getElementById('moreBtn').addEventListener('click',()=>{listLimit+=100;renderList();});
 function findRec(id){return records.find(r=>r.id===id);}
-function quickSign(id){const r=findRec(id);if(!r)return;r.dateSigned=todayBE();r.signedFlag=false;r.updatedAt=Date.now();save();renderList();toast('ลงชื่อ: '+r.company);}
-function quickPaid(id){const r=findRec(id);if(!r)return;r.paid=true;r.datePaid=todayBE();r.updatedAt=Date.now();save();renderList();toast('รับเงินแล้ว: '+r.company);}
-function delRec(id){const r=findRec(id);if(!r)return;if(!confirm('ลบ "'+r.company+'" ?'))return;r.deleted=true;r.updatedAt=Date.now();save();renderList();toast('ลบแล้ว');}
+/* ทำแล้วเลิกทำได้ (ปุ่ม "เลิกทำ" ใน toast) — คืนค่าทุกฟิลด์ของรายการนั้น แล้ว sync ตามปกติ */
+function undoable(r,fn,msg,after){const before=JSON.stringify(r);fn();r.updatedAt=Date.now();save();after();
+  toast(msg,()=>{const o=JSON.parse(before);Object.keys(r).forEach(k=>{if(!(k in o))r[k]=typeof r[k]==='boolean'?false:'';});
+    Object.assign(r,o);r.updatedAt=Date.now();save();after();toast('เลิกทำแล้ว');});}
+function quickSign(id){const r=findRec(id);if(!r)return;undoable(r,()=>{r.dateSigned=todayBE();r.signedFlag=false;},'ลงชื่อ: '+r.company,renderList);}
+function quickPaid(id){const r=findRec(id);if(!r)return;undoable(r,()=>{r.paid=true;r.datePaid=todayBE();},'รับเงินแล้ว: '+r.company,renderList);}
+function delRec(id){const r=findRec(id);if(!r)return;if(!confirm('ลบ "'+r.company+'" ?'))return;undoable(r,()=>{r.deleted=true;},'ลบแล้ว: '+r.company,()=>{renderYearSel();renderList();});}
 
 /* ================= form ================= */
 const F=id=>document.getElementById(id);
 /* ===== ช่องวันที่: พิมพ์ได้ (วว/ดด/ปปปป พ.ศ.) + ปุ่มปฏิทินที่แปลง ค.ศ.↔พ.ศ. (กันปีเพี้ยนบนมือถือ) ===== */
-const DFIELDS=['f_fyEnd','f_dateNotified','f_dateSigned','f_datePaid'];
+const DFIELDS=['f_fyEnd','f_dateNotified','f_dateSigned','f_datePaid','f_signerPaidDate'];
 function setDF(id,iso){const v=parseDateBE(iso);F(id).value=v?fmtDMY(v):'';}
-function getDF(id){return parseDateBE(F(id).value);}
+function getDF(id){return parseDateBE(F(id).value,true);}
 function openPick(id){const p=F(id+'_p');if(!p)return;const iso=getDF(id);p.value=iso?((+iso.slice(0,4)-543)+iso.slice(4)):'';try{if(p.showPicker)p.showPicker();else{p.focus();p.click();}}catch(e){p.focus();}}
 DFIELDS.forEach(id=>{const p=F(id+'_p');if(p)p.addEventListener('change',()=>{if(p.value){const[y,mo,d]=p.value.split('-');F(id).value=d+'/'+mo+'/'+(+y+543);}if(id==='f_fyEnd')autoStmt();});
   F(id).addEventListener('blur',()=>{const iso=getDF(id);if(iso)F(id).value=fmtDMY(iso);}); // พิมพ์ 311268 → 31/12/2568
@@ -1321,7 +1513,16 @@ let stmtTouched=false;
 function autoStmt(){if(!stmtTouched){const iso=getDF('f_fyEnd');F('f_stmtType').value=(iso&&!isMonthEnd(iso))?'liq':'op';}}
 ['f_fee','f_incentive','f_wht','f_assistantFee'].forEach(id=>F(id).addEventListener('input',updNet));
 /* หัก ณ ที่จ่าย 3% — คิดให้เฉพาะรายที่ "เข้าระบบ (ยื่นภาษี)" เท่านั้น ถ้าไม่เข้าระบบ = 0 */
-function autoWht(){const base=(+F('f_fee').value||0);const on=(F('f_jobType').value!=='audit')||F('f_inSystem').checked;F('f_wht').value=(on&&base>0)?Math.round(base*0.03*100)/100:0;}
+function autoWht(){const base=(+F('f_fee').value||0);const on=(F('f_jobType').value!=='audit')||F('f_inSystem').checked||F('f_signAs').value==='other';F('f_wht').value=(on&&base>0)?Math.round(base*0.03*100)/100:0;}
+let tfacTouched=false;
+function updTfacRow(){
+  const show=F('f_jobType').value==='audit'&&isPartner(F('f_company').value);
+  F('tfacRow').style.display=show?'':'none';
+  if(show&&!tfacTouched)F('f_tfac').checked=bigRev(F('f_revenue').value);
+}
+F('f_company').addEventListener('input',updTfacRow);
+F('f_revenue').addEventListener('change',updTfacRow);
+F('f_tfac').addEventListener('change',()=>{tfacTouched=true;});
 function applyJobType(){
   const t=F('f_jobType').value,aud=(t==='audit');
   document.querySelectorAll('#pg-form .audit-only').forEach(el=>el.style.display=aud?'':'none');
@@ -1337,6 +1538,7 @@ function applyJobType(){
   document.getElementById('lbDateNotified').textContent=aud?'วันที่แจ้ง':'วันที่รับงาน';
   document.getElementById('lbCompany').textContent=aud?'ชื่อกิจการ *':'ชื่อลูกค้า/กิจการ *';
   if(!aud){F('f_inSystem').checked=false;F('f_signedFlag').checked=false;setDF('f_dateSigned','');F('splitRow').style.display='none';}
+  updTfacRow();
   if(!whtTouched)autoWht();
   updNet();
 }
@@ -1355,7 +1557,7 @@ F('f_inSystem').addEventListener('change',()=>{if(!whtTouched)autoWht();updNet()
 function commFromPct(){const pct=+F('f_commPct').value||0;if(pct>0)F('f_commAmt').value=Math.round((+F('f_fee').value||0)*pct/100*100)/100;}
 F('f_commPct').addEventListener('input',()=>{commManual=false;commFromPct();updNet();});
 F('f_commAmt').addEventListener('input',()=>{commManual=true;F('f_commPct').value=0;updNet();});
-F('f_auditor').addEventListener('input',()=>{const sp=F('f_jobType').value==='audit'&&!!(F('f_auditor').value.trim()&&F('f_auditor').value.trim().toLowerCase()!=='poom');F('splitRow').style.display=sp?'grid':'none';if(sp){auditorShareTouched=false;autoAuditorShare();}});
+F('f_auditor').addEventListener('input',()=>{const sp=F('f_jobType').value==='audit'&&!!(F('f_auditor').value.trim()&&!isOwnerName(F('f_auditor').value));F('splitRow').style.display=sp?'grid':'none';if(sp){auditorShareTouched=false;autoAuditorShare();}});
 F('f_paid').addEventListener('change',()=>{if(F('f_paid').checked&&!F('f_datePaid').value)setDF('f_datePaid',todayBE());});
 F('f_fyEnd').addEventListener('input',autoStmt);
 F('f_stmtType').addEventListener('change',()=>{stmtTouched=true;});
@@ -1363,7 +1565,60 @@ F('f_stmtType').addEventListener('change',()=>{stmtTouched=true;});
 let auditorShareTouched=false;
 function autoAuditorShare(){if(auditorShareTouched||F('splitRow').style.display==='none')return;const n=(+F('f_fee').value||0)+(+F('f_incentive').value||0)-(+F('f_wht').value||0);F('f_auditorShare').value=Math.round((n-(+F('f_poomShare').value||0))*100)/100;}
 F('f_poomShare').addEventListener('input',autoAuditorShare);
+F('f_auditor').placeholder=OWNER;document.getElementById('lbOwnerShare').textContent='ส่วนของ '+OWNER+' (งบส่งต่อ)';
 F('f_auditorShare').addEventListener('input',()=>{auditorShareTouched=true;});
+/* ===== ลงนามในนาม + ค่าเซ็น 40(6) ===== */
+let signAsTouched=false,signerManual=false,signerWhtTouched=false;
+function applySignAs(){
+  const ch=F('f_signAs').value,show=ch!=='self',fm=ch==='firm';
+  F('signOfficeWrap').style.display=ch==='other'?'':'none';
+  F('signerRow').style.display=fm?'grid':'none';F('signerPaidRow').style.display=fm?'grid':'none';
+  if(F('f_jobType').value!=='bookkeeping')document.getElementById('lbFee').textContent=ch==='other'?'ยอดที่วางบิลสำนักงานนั้น (ส่วนแบ่งของเรา)':'ราคา (บาท)';
+  document.getElementById('lbSignerPct').textContent=fm?'ค่าเซ็นผู้ลงนาม (% ของค่าสอบเต็ม)':'สำนักงานนั้นจ่ายเรา (% ของค่าสอบเต็ม)';
+  document.getElementById('lbSignerFee').textContent=fm?'ค่าเซ็น 40(6) (บาท)':'ส่วนที่เราได้ (บาท)';
+  document.getElementById('lbSignerPaid').textContent=fm?'บริษัทจ่ายค่าเซ็นแล้ว':'สำนักงานนั้นจ่ายเราแล้ว';
+  document.getElementById('lbSignerPaidDate').textContent=fm?'วันที่บริษัทจ่ายค่าเซ็น':'วันที่ได้รับเงินจากสำนักงานนั้น';
+  const sp=ch==='self'&&F('f_jobType').value==='audit'&&!!(F('f_auditor').value.trim()&&!isOwnerName(F('f_auditor').value));
+  F('splitRow').style.display=sp?'grid':'none';
+  updFlow();
+}
+function signerCalc(){
+  if(F('f_signAs').value!=='firm'){updFlow();return;}
+  if(!signerManual)F('f_signerFee').value=Math.round((+F('f_fee').value||0)*(+F('f_signerPct').value||0)/100*100)/100;
+  if(!signerWhtTouched)F('f_signerWht').value=Math.round((+F('f_signerFee').value||0)*0.03*100)/100;
+  updFlow();
+}
+function updFlow(){
+  const ch=F('f_signAs').value,box=F('flowBox');
+  if(ch==='self'){box.style.display='none';return;}
+  const fr={signAs:ch,auditor:F('f_auditor').value.trim()||OWNER,fee:+F('f_fee').value||0,incentive:+F('f_incentive').value||0,wht:+F('f_wht').value||0,
+    signerFee:+F('f_signerFee').value||0,signerWht:+F('f_signerWht').value||0,assistantFee:+F('f_assistantFee').value||0,commission:+F('f_commAmt').value||0};
+  const own=isOwnerName(fr.auditor),cost=jobCost(fr),sf=fr.signerFee,sw=fr.signerWht,pct=+F('f_signerPct').value||0;
+  const warn=(pct<0||pct>100)?'<br><b style="color:var(--red)">% ค่าเซ็นต้องอยู่ระหว่าง 0–100</b>':'';
+  let h;
+  if(ch==='firm'){const fname=firmCfg().name||'บริษัท',prof=firmProfit(fr);
+    h=`<b>ลูกค้า → ${esc(fname)}</b> ${fmtB(fr.fee+fr.incentive)}${fr.wht?' · ลูกค้าหัก '+fmtB(fr.wht)+' (ใบ 50 ทวิ ออกในชื่อบริษัท)':''}<br>`+
+      `<b>บริษัท → ${esc(fr.auditor)}</b> ค่าเซ็น 40(6) ${fmtB(sf)} · หัก 3% ${fmtB(sw)} · ได้รับ ${fmtB(sf-sw)} (บริษัทยื่น ภ.ง.ด.3)<br>`+
+      (cost?`<b>บริษัทจ่าย</b> ผู้ช่วย/ref ${fmtB(cost)}<br>`:'')+
+      `<b>เหลือในบริษัท</b> <span style="${prof<0?'color:var(--red);font-weight:800':''}">${fmtB(prof)}</span>${prof<0?' — ติดลบ ค่าเซ็น+ผู้ช่วย+ref เกินค่าสอบ':''}`+
+      ` · <b>สุทธิของเรา</b> ${fmtB(poomNet(fr))}${own?' (ค่าเซ็น + ส่วนที่เหลือในบริษัท)':' (ส่วนที่เหลือในบริษัท)'}`;
+  }else{const off=F('f_signOffice').value.trim()||'สำนักงานอื่น';
+    h=`<b>${esc(fr.auditor)} วางบิล ${esc(off)}</b> ${fmtB(fr.fee+fr.incentive)} ตามส่วนแบ่งที่ตกลง · หัก 3% ${fmtB(fr.wht)} · ได้รับ ${fmtB(fr.fee+fr.incentive-fr.wht)}<br>`+
+      `ใบ 50 ทวิ จากสำนักงานนั้นออกในชื่อผู้ลงนาม · เป็นรายได้ของเรา (ยื่นภาษีบุคคล)<br>`+
+      (cost?`<b>ผู้ลงนามจ่าย</b> ผู้ช่วย/ref ${fmtB(cost)}<br>`:'')+
+      `<b>สุทธิของเรา</b> ${fmtB(poomNet(fr))}`;
+  }
+  box.innerHTML=h+warn;box.style.display='';
+}
+F('f_signAs').addEventListener('change',()=>{signAsTouched=true;if(!whtTouched)autoWht();updNet();if(F('f_signAs').value==='firm'&&!signerManual&&!(+F('f_signerPct').value))F('f_signerPct').value=defaultPct(F('f_auditor').value);applySignAs();signerCalc();});
+F('f_signerPct').addEventListener('input',()=>{signerManual=false;signerCalc();});
+F('f_signerFee').addEventListener('input',()=>{signerManual=true;const fee=+F('f_fee').value||0;F('f_signerPct').value=fee?Math.round((+F('f_signerFee').value||0)/fee*10000)/100:0;signerCalc();});
+F('f_signerWht').addEventListener('input',()=>{signerWhtTouched=true;updFlow();});
+F('f_signerPaid').addEventListener('change',()=>{if(F('f_signerPaid').checked&&!F('f_signerPaidDate').value)setDF('f_signerPaidDate',todayBE());});
+['f_fee','f_incentive','f_wht','f_assistantFee','f_commAmt','f_commPct','f_signOffice','f_bkMonthly','f_bkMonths'].forEach(id=>F(id).addEventListener('input',signerCalc));
+F('f_inSystem').addEventListener('change',signerCalc);
+F('f_auditor').addEventListener('input',()=>{if(F('f_signAs').value==='firm'&&!signerManual)F('f_signerPct').value=defaultPct(F('f_auditor').value);applySignAs();signerCalc();});
+F('f_dateNotified').addEventListener('blur',()=>{if(signAsTouched||F('f_id').value)return;const ch=defaultSignAs(getDF('f_dateNotified'));if(ch!==F('f_signAs').value){F('f_signAs').value=ch;if(ch==='firm'&&!signerManual)F('f_signerPct').value=defaultPct(F('f_auditor').value);applySignAs();signerCalc();}});
 function updNet(){const n=(+F('f_fee').value||0)+(+F('f_incentive').value||0)-(+F('f_wht').value||0);
   const assist=+F('f_assistantFee').value||0,comm=+F('f_commAmt').value||0;
   let t='รับสุทธิ: '+fmtB(n);
@@ -1375,6 +1630,7 @@ function fillDatalists(){
   dl('dlAuditor',lists.auditors);
   dl('dlContact',[...new Set([...lists.contacts,...crmContacts])].sort((a,b)=>a.localeCompare(b,'th')));
   dl('dlAssistant',lists.assistants);
+  dl('dlOffice',lists.offices||[]);
 }
 /* ===== อ่านชื่อคอนแทคจาก audit-crm (repo เดียวกัน) มาเป็นตัวเลือกเพิ่ม ===== */
 const CRM_FILE='https://api.github.com/repos/tpnaudit/demo-data-nonexistent/contents/crm.enc.json';
@@ -1449,14 +1705,18 @@ function prefillFromId(id){
   F('f_jobType').value=jt(r);F('f_bkMonthly').value=r.bkMonthly||0;F('f_bkMonths').value=r.bkMonths||(jt(r)==='bookkeeping'?12:0);applyJobType();
   F('f_company').value=r.company;F('f_taxId').value=r.taxId||'';
   F('f_year').value=r.year+1;
-  F('f_auditor').value=r.auditor||'Poom';F('f_contact').value=r.contact||'';
+  F('f_auditor').value=r.auditor||OWNER;F('f_contact').value=r.contact||'';
   F('f_month').value=r.month||'';setDF('f_fyEnd',shiftYearBE(r.fyEnd));stmtTouched=false;autoStmt();
   F('f_revenue').value=r.revenue||'';F('f_inSystem').checked=!!r.inSystem;
   F('f_fee').value=r.fee||0;F('f_incentive').value=r.incentive||0;whtTouched=false;autoWht(); // คิด WHT ใหม่ตามราคา+สถานะเข้าระบบที่ยกมา
   F('f_assistantFee').value=r.assistantFee||0;F('f_assistantName').value=r.assistantName||'';
   F('f_commPct').value=0;F('f_commAmt').value=0;commManual=false; // ref ให้เฉพาะปีแรก — ต่อปีถัดไปรีเซ็ต
   F('f_poomShare').value=r.poomShare||0;F('f_auditorShare').value=r.auditorShare||0;auditorShareTouched=false;
-  F('splitRow').style.display=(isAudit(r)&&r.auditor&&r.auditor.toLowerCase()!=='poom')?'grid':'none';
+  F('splitRow').style.display=(isAudit(r)&&!isOwnerName(r.auditor))?'grid':'none';
+  {const ch=(signAs(r)==='self'&&defaultSignAs(todayBE())==='firm')?'firm':signAs(r);
+   F('f_signAs').value=ch;signAsTouched=true;F('f_signOffice').value=r.signOffice||'';
+   F('f_signerPct').value=ch!=='firm'?0:(signAs(r)===ch&&r.signerPct?r.signerPct:defaultPct(r.auditor));
+   signerManual=false;signerWhtTouched=false;F('f_signerPaid').checked=false;setDF('f_signerPaidDate','');applySignAs();signerCalc();}
   /* เอกสาร: ที่ปีก่อนไม่ต้องใช้ → ไม่ต้องใช้เหมือนเดิม, ที่เหลือเริ่มเป็นค้าง */
   Object.keys(DOCS).forEach(k=>F('f_doc_'+k).value=docVal(r,k)==='na'?'na':'no');
   document.getElementById('formTitle').textContent='เพิ่มงบใหม่ (ต่อจาก '+r.company+' ปี '+r.year+')';
@@ -1503,10 +1763,14 @@ function resetForm(){
   ['f_fee','f_incentive','f_wht','f_assistantFee','f_poomShare','f_auditorShare','f_commPct','f_commAmt'].forEach(id=>F(id).value=0);
   commManual=false;F('f_stmtType').value='op';stmtTouched=false;auditorShareTouched=false;
   F('f_inSystem').checked=false;F('f_paid').checked=false;F('f_signedFlag').checked=false;
+  F('f_tfac').checked=false;tfacTouched=false;
   Object.keys(DOCS).forEach(k=>F('f_doc_'+k).value='no');
   setDF('f_dateNotified',todayBE());whtTouched=false;F('splitRow').style.display='none';
   F('f_bkMonthly').value=0;F('f_bkMonths').value=12;
   F('f_jobType').value='audit';applyJobType();
+  F('f_signOffice').value='';F('f_signerFee').value=0;F('f_signerWht').value=0;F('f_signerPaid').checked=false;setDF('f_signerPaidDate','');
+  signAsTouched=false;signerManual=false;signerWhtTouched=false;
+  F('f_signAs').value=defaultSignAs(todayBE());F('f_signerPct').value=F('f_signAs').value==='self'?0:defaultPct(OWNER);applySignAs();signerCalc();
   fillDatalists();fillPrevList();updNet();
 }
 function editRec(id){
@@ -1515,9 +1779,10 @@ function editRec(id){
   document.getElementById('formTitle').textContent='แก้ไข: '+r.company;
   F('f_jobType').value=jt(r);F('f_bkMonthly').value=r.bkMonthly||0;F('f_bkMonths').value=r.bkMonths||(jt(r)==='bookkeeping'?12:0);
   F('f_id').value=r.id;F('f_company').value=r.company;F('f_taxId').value=r.taxId||'';F('f_year').value=r.year;
-  F('f_auditor').value=r.auditor||'Poom';F('f_contact').value=r.contact||'';F('f_month').value=r.month||'';
+  F('f_auditor').value=r.auditor||OWNER;F('f_contact').value=r.contact||'';F('f_month').value=r.month||'';
   setDF('f_fyEnd',r.fyEnd);setDF('f_dateNotified',r.dateNotified);setDF('f_dateSigned',r.dateSigned);
   F('f_opinion').value=r.opinion||'';F('f_revenue').value=r.revenue||'';F('f_inSystem').checked=!!r.inSystem;F('f_signedFlag').checked=!!r.signedFlag;
+  tfacTouched=typeof r.tfac==='boolean';F('f_tfac').checked=countsTFAC({...r,jobType:'audit'});updTfacRow();
   F('f_fee').value=r.fee||0;F('f_incentive').value=r.incentive||0;F('f_wht').value=r.wht||0;
   F('f_assistantFee').value=r.assistantFee||0;F('f_assistantName').value=r.assistantName||'';
   F('f_commPct').value=r.commissionPct||0;F('f_commAmt').value=r.commission||0;commManual=!(r.commissionPct>0)&&(r.commission>0);
@@ -1528,38 +1793,57 @@ function editRec(id){
   Object.keys(DOCS).forEach(k=>F('f_doc_'+k).value=docVal(r,k));
   F('f_note').value=r.note||'';
   /* WHT: ถ้ายังเป็น 0/ตรงกับ 3%-ที่ควรเป็น → ให้คิดอัตโนมัติตามสถานะเข้าระบบ, ถ้าใส่ค่าเองไว้แล้ว → คงไว้ */
-  {const exp=(r.inSystem&&(+r.fee||0)>0)?Math.round((+r.fee||0)*0.03*100)/100:0;
-   if(!(+r.wht)||Math.abs((+r.wht||0)-exp)<0.5){F('f_wht').value=exp;whtTouched=false;}else{F('f_wht').value=r.wht;whtTouched=true;}}
-  F('splitRow').style.display=(isAudit(r)&&r.auditor&&r.auditor.toLowerCase()!=='poom')?'grid':'none';
-  applyJobType();
+  /* งานที่ไม่ใช่งานสอบ: ค่าอัตโนมัติคือ 3% เสมอ — ถ้าเคยแก้เป็น 0 (เช่น ค่าธรรมเนียมราชการ) ต้องคง 0 ไว้ ไม่เด้งกลับเป็น 3% */
+  {const on=!isAudit(r)||r.inSystem||signAs(r)==='other';const exp=(on&&(+r.fee||0)>0)?Math.round((+r.fee||0)*0.03*100)/100:0;
+   if(Math.abs((+r.wht||0)-exp)<0.5||(isAudit(r)&&!(+r.wht))){F('f_wht').value=exp;whtTouched=false;}else{F('f_wht').value=r.wht||0;whtTouched=true;}}
+  F('splitRow').style.display=(isAudit(r)&&!isOwnerName(r.auditor))?'grid':'none';
+  F('f_signAs').value=signAs(r);signAsTouched=true;F('f_signOffice').value=r.signOffice||'';
+  F('f_signerPct').value=r.signerPct||0;F('f_signerFee').value=r.signerFee||0;F('f_signerWht').value=r.signerWht||0;
+  signerManual=Math.abs((r.signerFee||0)-Math.round((r.fee||0)*(r.signerPct||0)/100*100)/100)>=0.5;
+  signerWhtTouched=Math.abs((r.signerWht||0)-Math.round((r.signerFee||0)*0.03*100)/100)>=0.5;
+  F('f_signerPaid').checked=!!r.signerPaid;setDF('f_signerPaidDate',r.signerPaidDate);
+  applyJobType();applySignAs();
   updNet();showPage('pg-form');
 }
 function saveForm(){
   const company=F('f_company').value.trim();
   if(!company){toast('กรุณาใส่ชื่อกิจการ');F('f_company').focus();return;}
+  for(const fid of DFIELDS){if(F(fid).value.trim()&&!getDF(fid)){toast('วันที่ไม่ถูกต้อง — ใช้รูปแบบ วว/ดด/ปปปป (พ.ศ.)');F(fid).focus();return;}}
   const _ds=getDF('f_dateSigned'),_dn=getDF('f_dateNotified');
   if(_ds&&_dn&&_ds<_dn&&!confirm('วันลงรายชื่อ ('+fmtD(_ds)+') อยู่ก่อนวันแจ้ง/จองชื่อ ('+fmtD(_dn)+')\nซึ่งผิดหลักเกณฑ์ (ต้องจองชื่อก่อนลงนาม)\n\nกด OK เพื่อบันทึกต่อ · Cancel เพื่อกลับไปแก้วันที่'))return;
+  {const ch=F('f_signAs').value,p=+F('f_signerPct').value||0;
+   if(ch==='firm'&&(p<0||p>100)){toast('% ค่าเซ็นต้องอยู่ระหว่าง 0–100');F('f_signerPct').focus();return;}
+   if(ch==='other'&&!F('f_signOffice').value.trim()){toast('ใส่ชื่อสำนักงานที่ลงนาม');F('f_signOffice').focus();return;}}
   const id=F('f_id').value;
+  if(!id){ /* กันบันทึกซ้ำ: กิจการเดียวกัน ปีทะเบียน+ประเภทงาน+งบปีเดียวกัน */
+    const fy=getDF('f_fyEnd')||'',yr=+F('f_year').value||curYear,jb=F('f_jobType').value||'audit',tx=F('f_taxId').value.trim();
+    const dup=live().find(x=>x.year===yr&&jt(x)===jb&&(parseDateBE(x.fyEnd)||'')===fy&&(_normC(x.company)===_normC(company)||(tx&&x.taxId===tx)));
+    if(dup&&!confirm('มี "'+dup.company+'" อยู่ในทะเบียนปี '+yr+' แล้ว (งบปี '+fmtD(dup.fyEnd)+')\n\nกด OK เพื่อบันทึกซ้ำ · Cancel เพื่อกลับไปตรวจ'))return;
+  }
   const rec=id?findRec(id):{id:'r'+Date.now()+Math.random().toString(36).slice(2,6)};
   Object.assign(rec,{
     year:+F('f_year').value||curYear,company,taxId:F('f_taxId').value.trim(),
-    auditor:F('f_auditor').value.trim()||'Poom',contact:F('f_contact').value.trim(),
+    auditor:F('f_auditor').value.trim()||OWNER,contact:F('f_contact').value.trim(),
     month:+F('f_month').value||null,fyEnd:getDF('f_fyEnd'),dateNotified:getDF('f_dateNotified'),
     jobType:F('f_jobType').value||'audit',bkMonthly:+F('f_bkMonthly').value||0,bkMonths:+F('f_bkMonths').value||0,
     dateSigned:getDF('f_dateSigned'),signedFlag:F('f_signedFlag').checked,opinion:F('f_opinion').value,revenue:F('f_revenue').value,stmtType:F('f_stmtType').value,inSystem:F('f_inSystem').checked,
     fee:+F('f_fee').value||0,incentive:+F('f_incentive').value||0,wht:+F('f_wht').value||0,
     assistantFee:+F('f_assistantFee').value||0,assistantName:F('f_assistantName').value.trim(),
     commission:+F('f_commAmt').value||0,commissionPct:+F('f_commPct').value||0,
-    poomShare:+F('f_poomShare').value||0,auditorShare:+F('f_auditorShare').value||0,
+    poomShare:(isOwnerName(F('f_auditor').value)||F('f_signAs').value!=='self')?0:(+F('f_poomShare').value||0),auditorShare:(isOwnerName(F('f_auditor').value)||F('f_signAs').value!=='self')?0:(+F('f_auditorShare').value||0),
+    ...(()=>{const ch=F('f_signAs').value,on=ch==='firm';return {signAs:ch,signOffice:ch==='other'?F('f_signOffice').value.trim():'',
+      signerPct:on?(+F('f_signerPct').value||0):0,signerFee:on?(+F('f_signerFee').value||0):0,signerWht:on?(+F('f_signerWht').value||0):0,
+      signerPaid:on&&F('f_signerPaid').checked,signerPaidDate:on&&F('f_signerPaid').checked?getDF('f_signerPaidDate'):''};})(),
     paid:F('f_paid').checked,datePaid:getDF('f_datePaid'),
     docs:Object.fromEntries(Object.keys(DOCS).map(k=>{const v=F('f_doc_'+k).value;return [k,v==='yes'?true:v==='na'?null:false];})),
     note:F('f_note').value.trim(),
     updatedAt:Date.now(),
   });
+  if(isPartner(company)&&rec.jobType==='audit'&&tfacTouched)rec.tfac=F('f_tfac').checked;else delete rec.tfac; // ไม่ติ๊กเอง = อัตโนมัติจากรายได้
   if(!id)records.push(rec);
   normalizeData();
   const addTo=(arr,v)=>{if(v&&!arr.includes(v)){arr.push(v);arr.sort();}};
-  addTo(lists.auditors,rec.auditor);addTo(lists.contacts,rec.contact);addTo(lists.assistants,rec.assistantName);
+  addTo(lists.auditors,rec.auditor);addTo(lists.contacts,rec.contact);addTo(lists.assistants,rec.assistantName);addTo(lists.offices,rec.signOffice);
   save();renderYearSel();toast('บันทึกแล้ว: '+company);
   resetForm();showPage('pg-list');
 }
@@ -1585,11 +1869,12 @@ function exportExcel(){
   const yn=v=>v?'Yes':'No';
   const hdr=['No.','วันที่แจ้ง','วันที่ลงรายชื่อ','Remark','Month','เลขนิติบุคคล','กิจการ','Auditor','Contact ลูกค้า','งบปี',
     'เข้าระบบ','รายได้ของงบ','ราคา','Incentive','หัก ณ ที่จ่าย','จ้างผู้ช่วย','ชื่อผู้ช่วย','รับสุทธิ','รับเงินแล้ว','วันที่รับเงิน',
-    'ค้างรับ','Poom รับ','ผู้สอบอื่นรับ','ส่ง Hard','ได้รับ EL and Rep Letter','ได้รับ confirm signed','ได้รับใบหัก ณ ที่จ่าย','ได้รับหนังสือยืนยันผถหไทย','หมายเหตุ','ค่า ref ลูกค้า','ประเภทงบ'];
+    'ค้างรับ',OWNER+' รับ','ผู้สอบอื่นรับ','ส่ง Hard','ได้รับ EL and Rep Letter','ได้รับ confirm signed','ได้รับใบหัก ณ ที่จ่าย','ได้รับหนังสือยืนยันผถหไทย','หมายเหตุ','ค่า ref ลูกค้า','ประเภทงบ','ลงนามในนาม','สำนักงานที่ลงนาม','% ค่าเซ็น','ค่าเซ็นผู้ลงนาม','หัก ณ ที่จ่ายค่าเซ็น','จ่ายค่าเซ็นแล้ว','วันที่จ่ายค่าเซ็น'];
   const dv=(r,k)=>({yes:'Yes',no:'No',na:''})[docVal(r,k)];
   const rows=rs.map((r,i)=>[i+1,fmtDMY(r.dateNotified),fmtDMY(r.dateSigned)||(r.signedFlag?'Y':''),r.opinion,r.month||'',r.taxId,r.company,r.auditor,r.contact,fmtDMY(r.fyEnd),
     yn(r.inSystem),r.revenue||'',r.fee||0,r.incentive||0,r.wht||0,r.assistantFee||0,r.assistantName,0,yn(r.paid),fmtDMY(r.datePaid),
-    0,r.poomShare||'',r.auditorShare||'',dv(r,'hard'),dv(r,'elRep'),dv(r,'confirm'),dv(r,'whtCert'),dv(r,'shLetter'),r.note,r.commission||0,STMT[guessStmt(r)]]);
+    0,r.poomShare||'',r.auditorShare||'',dv(r,'hard'),dv(r,'elRep'),dv(r,'confirm'),dv(r,'whtCert'),dv(r,'shLetter'),r.note,r.commission||0,STMT[guessStmt(r)],
+    SIGNAS[signAs(r)],r.signOffice||'',signAs(r)!=='firm'?'':(r.signerPct||0),signAs(r)!=='firm'?'':(r.signerFee||0),signAs(r)!=='firm'?'':(r.signerWht||0),signAs(r)!=='firm'?'':yn(r.signerPaid),fmtDMY(r.signerPaidDate)]);
   const totalRow=Array(hdr.length).fill('');totalRow[6]='รวม '+rs.length+' งบ';
   const ws=XLSX.utils.aoa_to_sheet([hdr,...rows,totalRow]);
   const lastRow=rows.length+1;                       // แถวข้อมูลสุดท้าย (sheet 1-based)
@@ -1598,7 +1883,7 @@ function exportExcel(){
     ws[XLSX.utils.encode_cell({r:i+1,c:20})]={t:'n',f:`IF(S${n}="Yes",0,R${n})`};});
   [12,13,14,15,17,20].forEach(c=>{const L=XLSX.utils.encode_col(c);
     ws[XLSX.utils.encode_cell({r:lastRow,c})]={t:'n',f:`SUM(${L}2:${L}${lastRow})`};});
-  ws['!cols']=[{wch:5},{wch:11},{wch:11},{wch:12},{wch:6},{wch:15},{wch:42},{wch:10},{wch:14},{wch:11},{wch:8},{wch:14},{wch:10},{wch:9},{wch:11},{wch:10},{wch:12},{wch:10},{wch:9},{wch:11},{wch:10},{wch:10},{wch:11},{wch:8},{wch:10},{wch:10},{wch:10},{wch:10},{wch:20},{wch:12},{wch:16}];
+  ws['!cols']=[{wch:5},{wch:11},{wch:11},{wch:12},{wch:6},{wch:15},{wch:42},{wch:10},{wch:14},{wch:11},{wch:8},{wch:14},{wch:10},{wch:9},{wch:11},{wch:10},{wch:12},{wch:10},{wch:9},{wch:11},{wch:10},{wch:10},{wch:11},{wch:8},{wch:10},{wch:10},{wch:10},{wch:10},{wch:20},{wch:12},{wch:16},{wch:12},{wch:18},{wch:8},{wch:12},{wch:12},{wch:10},{wch:12}];
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,ws,String(curYear));
   XLSX.writeFile(wb,'Audit '+curYear+' export.xlsx');toast('Export แล้ว '+rs.length+' รายการ (มีสูตร)');
@@ -1612,7 +1897,7 @@ function exportListExcel(){
     'ราคา (บาท)','หัก ณ ที่จ่าย 3%','รับสุทธิ','สถานะเงิน','ค้างชำระ (บาท)','Auditor','Contact','หมายเหตุ'];
   const rows=rs.map((r,i)=>[i+1,r.company,r.taxId||'',r.fyEnd?fmtD(r.fyEnd):'',isSigned(r)?'ลงชื่อแล้ว':'รอลงชื่อ',
     r.dateSigned?fmtD(r.dateSigned):(r.signedFlag?'Y':''),r.revenue||'',r.fee||0,r.wht||0,0,r.paid?'ชำระแล้ว':'ค้างชำระ',0,
-    r.auditor||'Poom',r.contact||'',r.note||'']);
+    r.auditor||OWNER,r.contact||'',r.note||'']);
   const totalRow=Array(hdr.length).fill('');totalRow[1]='รวม '+rs.length+' งบ';
   const ws=XLSX.utils.aoa_to_sheet([hdr,...rows,totalRow]);
   const lastRow=rows.length+1;
@@ -1626,7 +1911,7 @@ function exportListExcel(){
   XLSX.utils.book_append_sheet(wb,ws,'รายการงบ '+curYear);
   const co=document.getElementById('fContact').value;
   const st=document.getElementById('fStatus');
-  const stTxt=st.value?' '+st.options[st.selectedIndex].text.replace(/[]/g,'').trim():'';
+  const stTxt=st.value?' '+st.options[st.selectedIndex].text.trim():'';
   XLSX.writeFile(wb,'รายการงบ '+curYear+(co?' - '+co:'')+stTxt+'.xlsx');
   toast('Export แล้ว '+rs.length+' รายการ (มีสูตร)');
 }
@@ -1700,7 +1985,7 @@ function importWB(wb,fname){
     const hasPay=has('ยังไม่ได้รับเงิน','วันที่รับเงิน'); // ถ้าไฟล์ไม่มีคอลัมน์เงิน → คงสถานะเดิม ไม่ลบ
     Object.assign(rec,{
       year:yr,company,taxId:taxId||rec.taxId||'',
-      auditor:String(gx(row,'Auditor')||'Poom').trim()||'Poom',
+      auditor:String(gx(row,'Auditor')||OWNER).trim()||OWNER,
       contact:String(gx(row,'Contactลูกค้า','Contact ลูกค้า')||'').trim(),
       dateNotified:dt(gx(row,'วันที่แจ้ง')),dateSigned:dt(gx(row,'วันที่ลงรายชื่อ')),
       signedFlag:!dt(gx(row,'วันที่ลงรายชื่อ'))&&/^y(es)?$/i.test(String(gx(row,'วันที่ลงรายชื่อ')||'').trim()),
@@ -1795,7 +2080,7 @@ function delName(cat,i){
 const SYNC_KEY='demoTrackerSync';
 const GH_FILE='https://api.github.com/repos/tpnaudit/demo-data-nonexistent/contents/data.enc.json';
 const GH_BRANCH='main';
-let syncCfg=null,syncing=false,syncTimer=null;
+let syncCfg=null,syncing=false,syncTimer=null,syncDirty=false;
 try{syncCfg=JSON.parse(localStorage.getItem(SYNC_KEY)||'null');}catch(e){}
 function saveSync(){localStorage.setItem(SYNC_KEY,JSON.stringify(syncCfg));}
 
@@ -1849,46 +2134,60 @@ function mergeData(remote){
   if(remote.lists&&(remote.lists.updatedAt||0)>((lists&&lists.updatedAt)||0))lists=remote.lists;
 }
 function scheduleSync(){
-  if(!syncCfg||!syncCfg.token||syncing)return;
+  if(!syncCfg||!syncCfg.token)return;
+  if(syncing){syncDirty=true;return;} // แก้ระหว่างกำลัง sync → จำไว้ แล้ว sync ซ้ำเมื่อรอบนี้จบ (เดิมรายการนี้ไม่ถูกส่งขึ้น)
   clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncNow(false),4000);
 }
+/* หลัง merge แล้ว ข้อมูลในเครื่องตรงกับบน cloud ทุกรายการหรือยัง — ตรงแล้วไม่ต้องส่งขึ้นซ้ำ (ลด commit และโอกาสชนกัน) */
+function sameAsRemote(data){
+  const rr=data.records||[];
+  if(rr.length!==records.length)return false;
+  const m=new Map(rr.map(r=>[r.id,r.updatedAt||0]));
+  if(!records.every(r=>m.has(r.id)&&m.get(r.id)===(r.updatedAt||0)))return false;
+  return ((data.lists&&data.lists.updatedAt)||0)===((lists&&lists.updatedAt)||0);
+}
+/* กำลังพิมพ์อยู่ในช่องกรอก → อย่า re-render ทับ (กันช่องหลุดโฟกัส/ข้อความหายตอน sync เสร็จ) */
+const isTyping=()=>{const a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.closest('main'));};
+
 async function syncNow(manual,retried){
   if(!syncCfg||!syncCfg.token||!syncCfg.pin){if(manual){toast('ยังไม่ได้ตั้งค่า Sync');showPage('pg-data');}return;}
   if(syncing)return;
   syncing=true;setSyncUI('busy');
   try{
     const remote=await ghGet();
-    let sha=null;
+    let sha=null,same=false;
     if(remote){
       sha=remote.sha;
       const data=await decPayload(JSON.parse(remote.text),syncCfg.pin);
-      mergeData(data);normalizeData();
+      mergeData(data);normalizeData();same=sameAsRemote(data);
       try{localStorage.setItem(LS_KEY,JSON.stringify({version:2,records,lists}));}catch(e){}
     }
-    const enc=await encPayload({records,lists,pushedAt:Date.now()},syncCfg.pin);
-    await ghPut(JSON.stringify(enc),sha);
+    if(!same){
+      const enc=await encPayload({records,lists,pushedAt:Date.now()},syncCfg.pin);
+      await ghPut(JSON.stringify(enc),sha);
+    }
     syncCfg.lastSync=Date.now();saveSync();
     setSyncUI('ok');
     renderYearSel();
     const pg=document.querySelector('.page.show').id;
-    if(pg==='pg-dash')renderDash();else if(pg==='pg-list')renderList();else if(pg==='pg-data')renderDataStat();
+    if(!isTyping()){if(pg==='pg-dash')renderDash();else if(pg==='pg-list')renderList();else if(pg==='pg-data')renderDataStat();}
     if(manual)toast('Sync สำเร็จ ('+fmtN(live().length)+' งบ)');
     loadCrmContacts().then(()=>{if(document.getElementById('pg-form').classList.contains('show'))fillDatalists();});
   }catch(err){
     console.error('sync:',err);
     syncing=false;
-    if(String(err.message).includes('409')&&!retried)return syncNow(manual,true);
+    if(String(err.message).includes('409')&&!retried)return await syncNow(manual,true);
     /* token หมดอายุ/ถูกเปลี่ยน — ลองถอดกุญแจที่ฝังมากับเว็บด้วย PIN เดิม แล้วต่อใหม่เอง */
     if(/401|403/.test(String(err.message))&&!retried&&window.SYNC_TOKEN_ENC&&syncCfg&&syncCfg.pin){
       try{
         const t=await decPayload(window.SYNC_TOKEN_ENC,syncCfg.pin);
-        if(t!==syncCfg.token){syncCfg.token=t;saveSync();return syncNow(manual,true);}
+        if(t!==syncCfg.token){syncCfg.token=t;saveSync();return await syncNow(manual,true);}
       }catch(e){}
     }
     if(String(err.name)==='OperationError'){setSyncUI('err');if(manual)toast('PIN ไม่ตรงกับข้อมูลบน cloud');return;}
     setSyncUI('err');
     if(manual)toast('Sync ไม่สำเร็จ: '+err.message);
-  }finally{syncing=false;}
+  }finally{syncing=false;if(syncDirty){syncDirty=false;scheduleSync();}}
 }
 function setSyncUI(st){
   const b=document.getElementById('syncBtn');if(!b)return;
