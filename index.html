@@ -299,6 +299,7 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #1a8
   #listBox>.card,#listBox>.empty,#listBox>.mhead{grid-column:1/-1}
 }
 /* tracker */
+#pg-form input:disabled,#pg-form select:disabled{background:#eef2f3 !important;color:var(--muted) !important;cursor:not-allowed}
 #bulkBar{top:74px !important}
 @media(min-width:960px){#bulkBar{top:72px !important}}
 .item .docs{margin-top:7px}
@@ -544,6 +545,7 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #1a8
       <div><label id="lbSignerPaidDate">วันที่บริษัทจ่ายค่าเซ็น</label><div class="dwrap"><input id="f_signerPaidDate" type="text" inputmode="numeric" placeholder="วว/ดด/ปปปป" autocomplete="off"><button type="button" class="dcal" onclick="openPick('f_signerPaidDate')" tabindex="-1"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button><input id="f_signerPaidDate_p" type="date" class="dhidden" tabindex="-1"></div></div>
       <div></div>
     </div>
+    <div class="note" id="linkNote" style="display:none"></div>
     <div class="netbox" id="flowBox" style="display:none;font-weight:500;line-height:1.7"></div>
     <div class="frow half" id="splitRow" style="display:none">
       <div><label id="lbOwnerShare">ส่วนของ Poom (งบส่งต่อ)</label><input id="f_poomShare" type="number" inputmode="decimal" step="any" value="0"></div>
@@ -596,6 +598,7 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #1a8
 
   <h2>บริษัทสอบบัญชี (ลงนามในนามบริษัท)</h2>
   <div class="card" id="firmBox"></div>
+  <div class="card" id="linkBox" style="margin-top:12px"></div>
 
   <h2>จัดการรายชื่อ</h2>
   <div class="note" style="background:#f0f9ff;border-color:#bae6fd">รายชื่อที่โชว์เป็นตัวเลือกตอนกรอกฟอร์ม — ลบชื่อออกจากลิสต์ไม่กระทบงบที่บันทึกไปแล้ว และพิมพ์ชื่อใหม่ในฟอร์มได้เสมอ (จะถูกเพิ่มเข้าลิสต์อัตโนมัติ)</div>
@@ -738,6 +741,8 @@ const docVal=(r,k)=>{const v=r.docs?r.docs[k]:undefined;return v===null?'na':(v?
 const docMissing=(r,k)=>docVal(r,k)==='no';
 /* เจ้าของทะเบียน: งานที่ Auditor เป็นชื่อนี้ (หรือว่าง) = งานของเราเอง ไม่ใช่งบส่งต่อ · เว็บ clone เปลี่ยนแค่บรรทัดนี้ */
 const OWNER='Poom',OWNER_ALIASES=[];
+/* FIRM_HUB: true = เว็บเจ้าของสำนักงานสอบ (รับงานจากผู้สอบที่เชื่อม) · false = เว็บผู้สอบที่ลงนามในนามสำนักงาน HUB_NAME */
+const FIRM_HUB=true,HUB_NAME='ทีพีเอ็น ออดิท';
 const isOwnerName=a=>{const s=(a||'').trim().toLowerCase().replace(/^(p'|พี่|คุณ|น้อง)\s*/,'');return !s||[OWNER,...OWNER_ALIASES].some(n=>n.toLowerCase()===s);};
 const isPoom=r=>isOwnerName(r.auditor);
 let curYear=null;
@@ -756,7 +761,7 @@ function showPage(id){
   if(id==='pg-dash')renderDash();
   if(id==='pg-list')renderList();
   if(id==='pg-contact')renderContactView();
-  if(id==='pg-data'){renderDataStat();renderFirmBox();}
+  if(id==='pg-data'){renderDataStat();renderFirmBox();renderLinkBox();}
   window.scrollTo(0,0);
 }
 
@@ -901,6 +906,7 @@ function renderFlowDash(rs){
 }
 function renderFirmBox(){
   const el=document.getElementById('firmBox');if(!el)return;
+  if(!FIRM_HUB){el.style.display='none';return;}
   const f=firmCfg(),auds=[...new Set([OWNER,...(lists.auditors||[]).filter(a=>!isOwnerName(a))])];
   el.innerHTML=`<div style="font-size:12.5px;color:var(--muted);line-height:1.6;margin-bottom:10px">ใช้เป็นค่าเริ่มต้นตอนเพิ่มงบ แก้รายงานได้เสมอ · งานเดิมทั้งหมดเป็น “บุคคลอิสระ” · ใส่วันที่เริ่มแล้ว งานที่แจ้งตั้งแต่วันนั้นจะตั้งเป็น “บริษัท” ให้เอง</div>
     <div class="frow half"><div><label>ชื่อบริษัท</label><input id="firm_name" value="${esc(f.name||'')}" placeholder="ชื่อบริษัทสอบบัญชี"></div>
@@ -934,7 +940,7 @@ function renderDash(){
   const assistTot=rs.reduce((s,r)=>s+(r.assistantFee||0)+(isSplit(r)?(r.auditorShare||0):0)+(signAs(r)==='firm'&&!isOwnerName(r.auditor)?(r.signerFee||0):0),0);
   const poomTot=rs.reduce((s,r)=>s+poomNet(r),0);
   const netTot=rs.reduce((s,r)=>s+net(r),0);
-  const tfacRs=auditRs.filter(countsTFAC),ptnOut=auditRs.length-tfacRs.length; // หจก. เล็กไม่นับ TFAC
+  const ownRs=auditRs.filter(r=>sel.value||!r.linkId),linkN=auditRs.length-ownRs.length,tfacRs=ownRs.filter(countsTFAC),ptnOut=ownRs.length-tfacRs.length; // หจก. เล็กไม่นับ TFAC
   const inTFAC=tfacRs.filter(r=>parseDateBE(r.dateNotified));   // เข้าระบบ TFAC = มีวันแจ้ง (เฉพาะงานสอบที่นับ TFAC)
   const inTFACSigned=inTFAC.filter(isSigned);
   /* hero band — โมเมนต์สรุป */
@@ -961,7 +967,7 @@ function renderDash(){
     <div class="kpi rd"><div class="lb">ค้างรับเงิน</div><div class="v">${fmtB(unpaidAmt)}</div><div class="sub">${fmtN(rs.filter(r=>!r.paid).length)} งบ</div></div>
     <div class="kpi am"><div class="lb">จ่ายผู้ช่วย+ส่วนแบ่ง</div><div class="v">${fmtB(assistTot)}</div><div class="sub">ค่าผู้ช่วย + ผู้สอบอื่น</div></div>
     <div class="kpi bl"><div class="lb">เฉลี่ยรับสุทธิ/งบ</div><div class="v">${fmtB(rs.length?netTot/rs.length:0)}</div><div class="sub">รับสุทธิรวม ÷ ${fmtN(rs.length)} งบ</div></div>
-    <div class="kpi"><div class="lb">เข้าระบบ TFAC</div><div class="v">${fmtN(inTFAC.length)}</div><div class="sub">มีวันแจ้งแล้ว · ${tfacRs.length?Math.round(inTFAC.length/tfacRs.length*100):0}% ของงานสอบ${ptnOut?' · ไม่รวม หจก. '+fmtN(ptnOut)+' งาน':''}</div></div>
+    <div class="kpi"><div class="lb">เข้าระบบ TFAC</div><div class="v">${fmtN(inTFAC.length)}</div><div class="sub">มีวันแจ้งแล้ว · ${tfacRs.length?Math.round(inTFAC.length/tfacRs.length*100):0}% ของงานสอบ${ptnOut?' · ไม่รวม หจก. '+fmtN(ptnOut)+' งาน':''}${linkN?' · ไม่รวมงานที่ผู้สอบอื่นเซ็น '+fmtN(linkN)+' งาน':''}</div></div>
     <div class="kpi gd"><div class="lb">TFAC · ลงนามแล้ว</div><div class="v">${fmtN(inTFACSigned.length)}</div><div class="sub">${inTFAC.length?Math.round(inTFACSigned.length/inTFAC.length*100):0}% ของที่เข้า TFAC</div></div>`;
 
   /* ===== รายได้แยกตามประเภทงาน (แสดงเมื่อมีมากกว่า 1 ประเภท) ===== */
@@ -1396,6 +1402,7 @@ function renderList(){
         <span class="badge ${r.paid?'b-green':'b-red'}">${r.paid?'รับเงินแล้ว':'ค้าง '+fmtN(Math.round(net(r)))}</span>
         <span class="badge b-blue">${esc(r.auditor||OWNER)}</span>
         ${signAs(r)!=='self'?`<span class="badge ${signAs(r)==='firm'?'b-green':'b-amber'}">${signAs(r)==='firm'?'ในนามบริษัท':'ลงนามที่ '+esc(r.signOffice||'สำนักงานอื่น')}</span>`:''}
+        ${linkBadge(r)}
         ${firmProfit(r)<0?'<span class="badge b-red">บริษัทขาดทุนงานนี้</span>':''}
         ${r.contact?`<span class="badge b-gray">${esc(r.contact)}</span>`:''}
         ${r.month?`<span class="badge b-gray">รอบ ด.${r.month}</span>`:''}
@@ -1408,8 +1415,8 @@ function renderList(){
       <div class="dts">แจ้ง ${fmtD(r.dateNotified)} · งบปี ${fmtD(r.fyEnd)}${jt(r)==='bookkeeping'&&r.bkMonthly?' · '+fmtB(r.bkMonthly)+'/ด. × '+(r.bkMonths||0)+' ด.':''}${r.datePaid?' · รับเงิน '+fmtD(r.datePaid):''}${r.incentive?' · Incentive '+fmtB(r.incentive):''}${r.assistantFee?' · ผู้ช่วย '+fmtB(r.assistantFee)+(r.assistantName?' ('+esc(r.assistantName)+')':''):''}${r.commission?' · ค่า ref '+fmtB(r.commission)+(r.commissionPct?' ('+r.commissionPct+'%)':''):''}${isSplit(r)&&r.auditorShare?' · แบ่งผู้สอบ '+fmtB(r.auditorShare)+' / เรา '+fmtB(r.poomShare||0):''}${signAs(r)==='firm'&&r.signerFee?' · ค่าเซ็น '+fmtB(r.signerFee)+(r.signerPct?' ('+r.signerPct+'%)':'')+(r.signerPaid?' จ่ายแล้ว':' ค้างจ่าย'):''}${r.note?' · '+esc(r.note):''}</div>
       <div class="docs">${docs}</div>
       ${selMode?'':`<div class="acts">
-        ${isAudit(r)&&!isSigned(r)?`<button class="a-sign" onclick="quickSign('${r.id}')">ลงชื่อวันนี้</button>`:''}
-        ${!r.paid?`<button class="a-paid" onclick="quickPaid('${r.id}')">รับเงินแล้ว</button>`:''}
+        ${isAudit(r)&&!isSigned(r)&&!workLocked(r)?`<button class="a-sign" onclick="quickSign('${r.id}')">ลงชื่อวันนี้</button>`:''}
+        ${!r.paid&&!r.firmLink?`<button class="a-paid" onclick="quickPaid('${r.id}')">รับเงินแล้ว</button>`:''}
         <button class="a-edit" onclick="editRec('${r.id}')">แก้ไข</button>
         <button class="a-edit" title="ลูกค้าจ้างต่อ — ขึ้นปีงบใหม่ (Rollforward) รีเซ็ตวันที่/เงิน" onclick="dupNextYear('${r.id}')">ต่อปีหน้า</button>
         <button class="a-edit" title="ส่งล่าช้า ลงนามปีหน้า — คัดลอกทั้งหมด ปีงบเดิม" onclick="dupSameYear('${r.id}')">ยกไปปีหน้า</button>
@@ -1454,7 +1461,7 @@ function afterBulk(msg){selected.clear();save();renderList();
   const pg=document.querySelector('.page.show').id;if(pg==='pg-dash')renderDash();toast(msg);}
 function bulkDate(){return parseDateBE(F('bulkDate').value,true)||todayBE();} // ว่าง=วันนี้
 function bulkSign(){
-  const rs=selRecs().filter(r=>isAudit(r)&&!isSigned(r)); // งานที่ไม่ใช่งานสอบไม่มีการลงชื่อ
+  const rs=selRecs().filter(r=>isAudit(r)&&!isSigned(r)&&!workLocked(r)); // งานที่ไม่ใช่งานสอบไม่มีการลงชื่อ
   if(!rs.length){toast('ไม่มีงบที่ต้องลงชื่อในรายการที่เลือก');return;}
   const d=bulkDate();
   if(!confirm('ลงชื่อ '+rs.length+' งบ วันที่ '+fmtD(d)+'?'))return;
@@ -1462,7 +1469,7 @@ function bulkSign(){
   afterBulk('ลงชื่อ '+rs.length+' งบแล้ว');
 }
 function bulkPaid(){
-  const rs=selRecs().filter(r=>!r.paid);
+  const rs=selRecs().filter(r=>!r.paid&&!r.firmLink);
   if(!rs.length){toast('ไม่มีงบที่ค้างรับเงินในรายการที่เลือก');return;}
   const d=bulkDate();
   if(!confirm('ทำเครื่องหมายรับเงินแล้ว '+rs.length+' งบ วันที่ '+fmtD(d)+'?'))return;
@@ -1473,8 +1480,8 @@ function bulkDoc(){
   const k=document.getElementById('bulkDocK').value;
   if(!k){toast('เลือกชนิดเอกสารก่อน');return;}
   const v=document.getElementById('bulkDocV').value;
-  const rs=selRecs();
-  if(!rs.length){toast('ยังไม่ได้เลือกงบ');return;}
+  const rs=selRecs().filter(r=>!workLocked(r));
+  if(!rs.length){toast('ยังไม่ได้เลือกงบ (งานที่เชื่อมมา ผู้ลงนามเป็นคนแก้เอกสาร)');return;}
   const vLb={yes:'ได้รับแล้ว',no:'ค้าง',na:'ไม่ต้องใช้'}[v];
   if(!confirm('ตั้ง "'+DOCS[k]+'" = '+vLb+' ให้ '+rs.length+' งบ?'))return;
   const dv=v==='yes'?true:v==='na'?null:false;const now=Date.now();
@@ -1504,7 +1511,7 @@ const F=id=>document.getElementById(id);
 const DFIELDS=['f_fyEnd','f_dateNotified','f_dateSigned','f_datePaid','f_signerPaidDate'];
 function setDF(id,iso){const v=parseDateBE(iso);F(id).value=v?fmtDMY(v):'';}
 function getDF(id){return parseDateBE(F(id).value,true);}
-function openPick(id){const p=F(id+'_p');if(!p)return;const iso=getDF(id);p.value=iso?((+iso.slice(0,4)-543)+iso.slice(4)):'';try{if(p.showPicker)p.showPicker();else{p.focus();p.click();}}catch(e){p.focus();}}
+function openPick(id){const p=F(id+'_p');if(!p||F(id).disabled)return;const iso=getDF(id);p.value=iso?((+iso.slice(0,4)-543)+iso.slice(4)):'';try{if(p.showPicker)p.showPicker();else{p.focus();p.click();}}catch(e){p.focus();}}
 DFIELDS.forEach(id=>{const p=F(id+'_p');if(p)p.addEventListener('change',()=>{if(p.value){const[y,mo,d]=p.value.split('-');F(id).value=d+'/'+mo+'/'+(+y+543);}if(id==='f_fyEnd')autoStmt();});
   F(id).addEventListener('blur',()=>{const iso=getDF(id);if(iso)F(id).value=fmtDMY(iso);}); // พิมพ์ 311268 → 31/12/2568
 });
@@ -1565,7 +1572,7 @@ F('f_stmtType').addEventListener('change',()=>{stmtTouched=true;});
 let auditorShareTouched=false;
 function autoAuditorShare(){if(auditorShareTouched||F('splitRow').style.display==='none')return;const n=(+F('f_fee').value||0)+(+F('f_incentive').value||0)-(+F('f_wht').value||0);F('f_auditorShare').value=Math.round((n-(+F('f_poomShare').value||0))*100)/100;}
 F('f_poomShare').addEventListener('input',autoAuditorShare);
-F('f_auditor').placeholder=OWNER;document.getElementById('lbOwnerShare').textContent='ส่วนของ '+OWNER+' (งบส่งต่อ)';
+F('f_auditor').addEventListener('focus',()=>F('f_auditor').select());F('f_auditor').placeholder=OWNER;document.getElementById('lbOwnerShare').textContent='ส่วนของ '+OWNER+' (งบส่งต่อ)';
 F('f_auditorShare').addEventListener('input',()=>{auditorShareTouched=true;});
 /* ===== ลงนามในนาม + ค่าเซ็น 40(6) ===== */
 let signAsTouched=false,signerManual=false,signerWhtTouched=false;
@@ -1580,7 +1587,7 @@ function applySignAs(){
   document.getElementById('lbSignerPaidDate').textContent=fm?'วันที่บริษัทจ่ายค่าเซ็น':'วันที่ได้รับเงินจากสำนักงานนั้น';
   const sp=ch==='self'&&F('f_jobType').value==='audit'&&!!(F('f_auditor').value.trim()&&!isOwnerName(F('f_auditor').value));
   F('splitRow').style.display=sp?'grid':'none';
-  updFlow();
+  linkLock();updFlow();
 }
 function signerCalc(){
   if(F('f_signAs').value!=='firm'){updFlow();return;}
@@ -1596,7 +1603,13 @@ function updFlow(){
   const own=isOwnerName(fr.auditor),cost=jobCost(fr),sf=fr.signerFee,sw=fr.signerWht,pct=+F('f_signerPct').value||0;
   const warn=(pct<0||pct>100)?'<br><b style="color:var(--red)">% ค่าเซ็นต้องอยู่ระหว่าง 0–100</b>':'';
   let h;
-  if(ch==='firm'){const fname=firmCfg().name||'บริษัท',prof=firmProfit(fr);
+  if(ch==='firm'&&!FIRM_HUB){
+    h=`<b>ลูกค้า → ${esc(HUB_NAME)}</b> ${fmtB(fr.fee+fr.incentive)} (ลูกค้าจ่ายสำนักงาน ไม่ใช่รายได้ของเรา)<br>`+
+      `<b>${esc(HUB_NAME)} → ${esc(fr.auditor)}</b> ค่าเซ็น 40(6) ${fmtB(sf)} · หัก 3% ${fmtB(sw)} · ได้รับ <b>${fmtB(sf-sw)}</b><br>`+
+      (pct?'':'% ค่าเซ็นเว้น 0 ไว้ได้ สำนักงานจะใส่ตามที่ตกลง<br>')+
+      (cost?`<b>เราจ่ายเอง</b> ผู้ช่วย/ref ${fmtB(cost)} (ถ้าสำนักงานจ่าย ไม่ต้องกรอกที่นี่)<br>`:'')+
+      `<b>สุทธิของเรา</b> ${fmtB(sf-sw-cost)}`;
+  }else if(ch==='firm'){const fname=firmCfg().name||'บริษัท',prof=firmProfit(fr);
     h=`<b>ลูกค้า → ${esc(fname)}</b> ${fmtB(fr.fee+fr.incentive)}${fr.wht?' · ลูกค้าหัก '+fmtB(fr.wht)+' (ใบ 50 ทวิ ออกในชื่อบริษัท)':''}<br>`+
       `<b>บริษัท → ${esc(fr.auditor)}</b> ค่าเซ็น 40(6) ${fmtB(sf)} · หัก 3% ${fmtB(sw)} · ได้รับ ${fmtB(sf-sw)} (บริษัทยื่น ภ.ง.ด.3)<br>`+
       (cost?`<b>บริษัทจ่าย</b> ผู้ช่วย/ref ${fmtB(cost)}<br>`:'')+
@@ -1698,7 +1711,7 @@ document.getElementById('prevPick').addEventListener('change',e=>{
   e.target.value='';
 });
 function prefillFromId(id){
-  const r=findRec(id);if(!r)return;
+  const r=formView(findRec(id));if(!r)return;
   const keepContact=document.getElementById('prevContact').value;
   resetForm();
   document.getElementById('prevContact').value=keepContact;fillPrevCompanies();
@@ -1724,12 +1737,14 @@ function prefillFromId(id){
   toast('ดึงข้อมูล "'+r.company+'" มาแล้ว — ตั้งเป็นปี '+(r.year+1));
 }
 /* ทำซ้ำงบเดิมเป็นปีถัดไป (ลูกค้าจ้างหลายปี/ทำย้อนหลัง) — เปิดฟอร์มพร้อมข้อมูลเดิม เปลี่ยนปี+1 แก้ปีได้ */
-function dupNextYear(id){prefillFromId(id);showPage('pg-form');}
+function dupNextYear(id){if(dupBlocked(id))return;prefillFromId(id);showPage('pg-form');}
 /* ยกงบเดิมไปทะเบียนปีหน้า — คัดลอกทั้งหมด คงปีงบเดิม (กรณีลูกค้าส่งล่าช้า ไปลงนามปีหน้า) */
 function dupSameYear(id){
   const r=findRec(id);if(!r)return;
+  if(dupBlocked(id))return;
   editRec(id);                              // โหลดทุกฟิลด์เข้าฟอร์ม (รวมวันที่/เอกสาร/เงิน)
   F('f_id').value='';                        // เคลียร์ id → บันทึกเป็นรายการใหม่
+  if(r.firmLink){F('f_signerPaid').checked=false;setDF('f_signerPaidDate','');}applySignAs();
   F('f_year').value=r.year+1;                // เข้าทะเบียนปีหน้า แต่ fyEnd (ปีงบ) คงเดิม
   document.getElementById('formTitle').textContent='ยกงบไปทะเบียนปี '+(r.year+1)+' (คัดลอกทั้งหมด · ปีงบเดิม): '+r.company;
   toast('คัดลอกทั้งหมด → ทะเบียนปี '+(r.year+1)+' (ปีงบเดิม) · ตรวจแล้วกดบันทึก');
@@ -1758,6 +1773,7 @@ function cleanupBomJune(){
 function resetForm(){
   F('f_id').value='';document.getElementById('formTitle').textContent='เพิ่มงบใหม่';
   ['f_company','f_taxId','f_auditor','f_contact','f_fyEnd','f_dateNotified','f_dateSigned','f_datePaid','f_assistantName','f_note'].forEach(id=>F(id).value='');
+  F('f_auditor').value=OWNER; // ผู้สอบเริ่มต้น = เจ้าของเว็บ
   F('f_year').value=curYear||new Date().getFullYear()+543;
   F('f_month').value='';F('f_opinion').value='';F('f_revenue').value='';
   ['f_fee','f_incentive','f_wht','f_assistantFee','f_poomShare','f_auditorShare','f_commPct','f_commAmt'].forEach(id=>F(id).value=0);
@@ -1774,7 +1790,7 @@ function resetForm(){
   fillDatalists();fillPrevList();updNet();
 }
 function editRec(id){
-  const r=findRec(id);if(!r)return;
+  const r=formView(findRec(id));if(!r)return;
   resetForm();
   document.getElementById('formTitle').textContent='แก้ไข: '+r.company;
   F('f_jobType').value=jt(r);F('f_bkMonthly').value=r.bkMonthly||0;F('f_bkMonths').value=r.bkMonths||(jt(r)==='bookkeeping'?12:0);
@@ -1813,8 +1829,10 @@ function saveForm(){
   if(_ds&&_dn&&_ds<_dn&&!confirm('วันลงรายชื่อ ('+fmtD(_ds)+') อยู่ก่อนวันแจ้ง/จองชื่อ ('+fmtD(_dn)+')\nซึ่งผิดหลักเกณฑ์ (ต้องจองชื่อก่อนลงนาม)\n\nกด OK เพื่อบันทึกต่อ · Cancel เพื่อกลับไปแก้วันที่'))return;
   {const ch=F('f_signAs').value,p=+F('f_signerPct').value||0;
    if(ch==='firm'&&(p<0||p>100)){toast('% ค่าเซ็นต้องอยู่ระหว่าง 0–100');F('f_signerPct').focus();return;}
+   if(!FIRM_HUB&&ch==='other'&&/ทีพีเอ็น|tpn/i.test(F('f_signOffice').value)){toast('งานของ '+HUB_NAME+' ให้เลือกในช่อง “ลงนามในนาม” จะได้ส่งเข้าสำนักงานเอง');F('f_signAs').focus();return;}
    if(ch==='other'&&!F('f_signOffice').value.trim()){toast('ใส่ชื่อสำนักงานที่ลงนาม');F('f_signOffice').focus();return;}}
   const id=F('f_id').value;
+  {const old=id&&findRec(id);if(old&&old.firmLink&&old.firmAccepted&&F('f_signAs').value!=='firm'&&!confirm('งานนี้สำนักงานรับไปแล้ว\nเปลี่ยนเป็นไม่ลงนามในนาม '+HUB_NAME+' = ถอนงานออกจากสำนักงาน\n\nกด OK เพื่อถอน'))return;}
   if(!id){ /* กันบันทึกซ้ำ: กิจการเดียวกัน ปีทะเบียน+ประเภทงาน+งบปีเดียวกัน */
     const fy=getDF('f_fyEnd')||'',yr=+F('f_year').value||curYear,jb=F('f_jobType').value||'audit',tx=F('f_taxId').value.trim();
     const dup=live().find(x=>x.year===yr&&jt(x)===jb&&(parseDateBE(x.fyEnd)||'')===fy&&(_normC(x.company)===_normC(company)||(tx&&x.taxId===tx)));
@@ -1840,17 +1858,18 @@ function saveForm(){
     updatedAt:Date.now(),
   });
   if(isPartner(company)&&rec.jobType==='audit'&&tfacTouched)rec.tfac=F('f_tfac').checked;else delete rec.tfac; // ไม่ติ๊กเอง = อัตโนมัติจากรายได้
+  linkOnSave(rec);
   if(!id)records.push(rec);
   normalizeData();
   const addTo=(arr,v)=>{if(v&&!arr.includes(v)){arr.push(v);arr.sort();}};
-  addTo(lists.auditors,rec.auditor);addTo(lists.contacts,rec.contact);addTo(lists.assistants,rec.assistantName);addTo(lists.offices,rec.signOffice);
+  addTo(lists.auditors,rec.auditor);addTo(lists.contacts,rec.contact);addTo(lists.assistants,rec.assistantName);if(!rec.firmLink)addTo(lists.offices,rec.signOffice);
   save();renderYearSel();toast('บันทึกแล้ว: '+company);
   resetForm();showPage('pg-list');
 }
 
 /* ================= import / export ================= */
 function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);}
-function exportJSON(){normalizeData();download('audit-tracker-backup-'+todayBE()+'.json',new Blob([JSON.stringify({version:2,records,lists},null,1)],{type:'application/json'}));toast('สำรองข้อมูลแล้ว');}
+function exportJSON(){normalizeData();download('audit-tracker-backup-'+todayBE()+'.json',new Blob([JSON.stringify({version:2,records,lists:{...lists,link:undefined}},null,1)],{type:'application/json'}));toast('สำรองข้อมูลแล้ว');}
 document.getElementById('impJson').addEventListener('change',e=>{
   const f=e.target.files[0];if(!f)return;
   const rd=new FileReader();
@@ -1858,7 +1877,7 @@ document.getElementById('impJson').addEventListener('change',e=>{
     const d=JSON.parse(rd.result);const recs=d.records||d;
     if(!Array.isArray(recs))throw 0;
     if(!confirm('แทนที่ข้อมูลทั้งหมด ('+records.length+' รายการ) ด้วยไฟล์สำรอง ('+recs.length+' รายการ)?'))return;
-    records=recs;lists=d.lists||null;normalizeData();save();renderYearSel();renderDash();renderDataStat();toast('กู้คืนแล้ว '+recs.length+' รายการ');
+    {const lk=lists&&lists.link;records=recs;lists=d.lists||null;normalizeData();if(lk)lists.link=lk;}save();renderYearSel();renderDash();renderDataStat();toast('กู้คืนแล้ว '+recs.length+' รายการ');
   }catch(err){toast('ไฟล์ไม่ถูกต้อง');}};
   rd.readAsText(f);e.target.value='';
 });
@@ -2172,6 +2191,7 @@ async function syncNow(manual,retried){
     const pg=document.querySelector('.page.show').id;
     if(!isTyping()){if(pg==='pg-dash')renderDash();else if(pg==='pg-list')renderList();else if(pg==='pg-data')renderDataStat();}
     if(manual)toast('Sync สำเร็จ ('+fmtN(live().length)+' งบ)');
+    linkSync(false);
     loadCrmContacts().then(()=>{if(document.getElementById('pg-form').classList.contains('show'))fillDatalists();});
   }catch(err){
     console.error('sync:',err);
@@ -2256,6 +2276,157 @@ function disconnectSync(){
 document.addEventListener('visibilitychange',()=>{
   if(!document.hidden&&syncCfg&&syncCfg.token&&(!syncCfg.lastSync||Date.now()-syncCfg.lastSync>60000))syncNow(false);
 });
+
+/* ================= เชื่อมงานระหว่างสำนักงาน (FIRM_HUB) กับเว็บผู้สอบที่ลงนามในนามสำนักงาน =================
+   ไฟล์กลางเข้ารหัส (repo + PIN แยก) มีเฉพาะงานของสำนักงาน · ผู้สอบเขียนส่วน work/propose · สำนักงานเขียนส่วน money
+   เว็บผู้สอบเก็บงานเป็น signAs 'other' + firmLink: ราคา (fee) = ค่าเซ็นที่ได้ · firmFee = ค่าสอบเต็ม → ยอดทุกหน้าถูกโดยไม่ต้องแก้สูตร */
+const LINK_REPO='https://api.github.com/repos/tpnaudit/firm-jobs-data',LINK_FILE=LINK_REPO+'/contents/firm-jobs.enc.json';
+let linking=false,linkState={at:0,err:'',n:0};
+const _n=v=>{const x=+v;return isFinite(x)?x:0;},_t=v=>v==null?'':String(v).slice(0,500);
+const workLocked=r=>!!(FIRM_HUB&&r.linkId&&!r.linkWithdrawn);
+/* ข้อมูลงาน: ผู้ลงนามเป็นคนแก้ (แปลงชนิดข้อมูลทุกช่อง เพราะมาจากอีกเว็บ) */
+function linkWork(o){return {year:_n(o.year),company:_t(o.company),taxId:_t(o.taxId),auditor:_t(o.auditor),contact:_t(o.contact),month:_n(o.month)||null,
+  fyEnd:parseDateBE(o.fyEnd),dateNotified:parseDateBE(o.dateNotified),dateSigned:parseDateBE(o.dateSigned),signedFlag:!!o.signedFlag,
+  jobType:JT[o.jobType]?o.jobType:'audit',opinion:_t(o.opinion),revenue:_t(o.revenue),stmtType:o.stmtType==='liq'?'liq':'op',
+  tfac:typeof o.tfac==='boolean'?o.tfac:null,docs:Object.fromEntries(Object.keys(DOCS).map(k=>{const v=o.docs?o.docs[k]:false;return [k,v===null?null:!!v];}))};}
+/* เรื่องเงิน: สำนักงานเป็นคนแก้ · ไม่ส่งค่าผู้ช่วย ค่า Ref กำไร และสถานะรับเงินจากลูกค้า */
+const linkMoney=r=>({fee:_n(r.fee),pct:_n(r.signerPct),signerFee:_n(r.signerFee),signerWht:_n(r.signerWht),signerPaid:!!r.signerPaid,signerPaidDate:parseDateBE(r.signerPaidDate),inSystem:!!r.inSystem,rejected:r.deleted?_n(r.updatedAt)||1:0});
+const _eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const _bump=r=>{r.updatedAt=(r.updatedAt||0)+1;}; // ขยับน้อยสุด: ถ้าเครื่องอื่นแก้จริงไว้ ของเครื่องนั้นชนะ แล้วรอบหน้าดึงใหม่เอง
+function hubApply(jobs){let ch=0,add=0;
+  Object.keys(jobs).forEach(k=>{
+    if(!/^[A-Za-z0-9_-]+$/.test(k))return;
+    const e=jobs[k]||{},id='L_'+k;let r=findRec(id);
+    if(!r){
+      if(e.withdrawn||!e.work)return;
+      const w=linkWork(e.work),p=e.propose||{},m=e.money||{},fee=_n(m.fee!=null?m.fee:p.fee),inc=_n(p.incentive),ins=!!(m.inSystem!=null?m.inSystem:p.inSystem);
+      const pct=Math.min(100,Math.max(0,_n(m.pct!=null?m.pct:p.pct)))||defaultPct(w.auditor),sf=m.signerFee!=null?_n(m.signerFee):Math.round(fee*pct)/100;
+      r={id,linkId:k,linkFrom:_t(e.from),...w,signAs:'firm',signOffice:'',fee,incentive:inc,inSystem:ins,wht:ins?Math.round(fee*3)/100:0,
+        signerPct:pct,signerFee:sf,signerWht:m.signerWht!=null?_n(m.signerWht):Math.round(sf*3)/100,signerPaid:!!m.signerPaid,signerPaidDate:parseDateBE(m.signerPaidDate),
+        assistantFee:0,assistantName:'',commission:0,commissionPct:0,poomShare:0,auditorShare:0,bkMonthly:0,bkMonths:0,paid:false,datePaid:'',note:'',updatedAt:Date.now()};
+      r.linkDup=live().some(x=>x.year===r.year&&jt(x)===jt(r)&&(parseDateBE(x.fyEnd)||'')===r.fyEnd&&(_normC(x.company)===_normC(r.company)||(r.taxId&&x.taxId===r.taxId)));
+      records.push(r);ch++;add++;
+    }else{
+      if(r.deleted&&!e.withdrawn&&_n(e.sentAt)>_n(r.updatedAt)){r.deleted=false;r.linkWithdrawn=false;r.updatedAt=Date.now();ch++;add++;} // ผู้สอบส่งใหม่หลังสำนักงานลบ
+      if(!r.deleted){
+        if(!!e.withdrawn!==!!r.linkWithdrawn){r.linkWithdrawn=!!e.withdrawn;_bump(r);ch++;}
+        if(!e.withdrawn&&e.work){const w=linkWork(e.work);if(!_eq(w,linkWork(r))){Object.assign(r,w);_bump(r);ch++;}
+          if(signAs(r)!=='firm'){r.signAs='firm';_bump(r);ch++;}}
+      }
+    }
+    const m=linkMoney(r);if(!_eq(m,e.money))e.money=m;
+  });
+  if(add)toast('มีงานใหม่จากผู้สอบที่เชื่อม '+add+' งาน');
+  return ch;}
+function memberApply(jobs){let ch=0;
+  const pre=OWNER+'_';
+  records.forEach(r=>{
+    const k=pre+r.id;let e=jobs[k];
+    if(!r.firmLink||r.deleted){if(e&&!e.withdrawn)e.withdrawn=true;return;}
+    if(e&&e.money&&!(e.withdrawn&&_n(r.linkSentAt)>_n(e.sentAt))){const m=e.money,rej=_n(m.rejected)>_n(r.linkSentAt);
+      const v={firmFee:_n(m.fee),firmPct:_n(m.pct),fee:_n(m.signerFee),wht:_n(m.signerWht),paid:!!m.signerPaid,datePaid:parseDateBE(m.signerPaidDate),inSystem:!!m.inSystem,firmAccepted:!rej,firmRejected:rej};
+      if(Object.keys(v).some(x=>r[x]!==v[x])){Object.assign(r,v);_bump(r);ch++;}
+      if(rej)return;}
+    if(!e)e=jobs[k]={from:OWNER};
+    const w=linkWork(r);if(!_eq(w,e.work))e.work=w;
+    if(!e.money)e.propose={fee:_n(r.firmFee),incentive:_n(r.firmIncentive),pct:_n(r.firmPct),inSystem:!!r.inSystem};
+    if(e.sentAt!==_n(r.linkSentAt))e.sentAt=_n(r.linkSentAt);
+    if(e.withdrawn)e.withdrawn=false;
+  });
+  return ch;}
+const linkHdr=c=>({Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json'});
+async function linkGet(c){
+  const res=await fetch(LINK_FILE+'?ref=main&t='+Date.now(),{headers:linkHdr(c)});
+  if(res.status===404)return null;
+  if(!res.ok)throw new Error('HTTP '+res.status);
+  const j=await res.json();
+  return {sha:j.sha,data:await decPayload(JSON.parse(j.content?atob(j.content.replace(/\n/g,'')):await (await fetch(j.download_url)).text()),c.pin)};
+}
+async function linkSync(manual,tries){
+  const c=lists&&lists.link;if(!c||!c.token||!c.pin||!syncCfg)return;
+  if(linking&&!tries)return;linking=true;
+  try{
+    const g=await linkGet(c);
+    /* ไฟล์หายทั้งที่เคยมี = กุญแจหมดสิทธิ์หรือถูกลบ อย่าสร้างทับ */
+    if(!g&&c.seen){const t=await fetch(LINK_REPO,{headers:linkHdr(c)});if(!t.ok)throw new Error('เปิดที่เก็บกลางไม่ได้ (HTTP '+t.status+')');}
+    const jobs=(g&&g.data&&g.data.jobs)||{},before=JSON.stringify(jobs);
+    const ch=FIRM_HUB?hubApply(jobs):memberApply(jobs);
+    if(JSON.stringify(jobs)!==before){
+      const enc=await encPayload({v:1,jobs},c.pin),body={message:'link '+new Date().toISOString(),content:btoa(JSON.stringify(enc)),branch:'main'};
+      if(g)body.sha=g.sha;
+      const res=await fetch(LINK_FILE,{method:'PUT',headers:linkHdr(c),body:JSON.stringify(body)});
+      if((res.status===409||res.status===422)&&(tries||0)<3){if(ch)save();return await linkSync(manual,(tries||0)+1);}
+      if(!res.ok)throw new Error('HTTP '+res.status);
+    }
+    if(!c.seen){c.seen=true;lists.updatedAt=Date.now();save();}
+    linkState={at:Date.now(),err:'',n:Object.values(jobs).filter(e=>!e.withdrawn).length};
+    if(ch){mergeListsFromRecords();save();renderYearSel();
+      const pg=document.querySelector('.page.show').id;if(!isTyping()){if(pg==='pg-dash')renderDash();else if(pg==='pg-list')renderList();}}
+    if(manual)toast('เชื่อมงานสำนักงานแล้ว ('+fmtN(linkState.n)+' งาน)');
+  }catch(err){
+    console.error('link:',err);
+    linkState={...linkState,err:String(err.name)==='OperationError'?'PIN ของที่เก็บกลางไม่ตรง':err.message};
+    if(manual)toast('เชื่อมงานสำนักงานไม่สำเร็จ: '+linkState.err);
+  }finally{linking=false;if(document.getElementById('pg-data').classList.contains('show')&&!isTyping())renderLinkBox();}
+}
+function renderLinkBox(){
+  const el=document.getElementById('linkBox');if(!el)return;normalizeData();
+  const c=lists.link,mine=live().filter(r=>FIRM_HUB?r.linkId:r.firmLink);
+  const head='<div style="font-weight:700;color:var(--navy);margin-bottom:6px">'+(FIRM_HUB?'เชื่อมงานจากผู้สอบที่ลงนามในนามสำนักงาน':'เชื่อมกับสำนักงานสอบ '+esc(HUB_NAME))+'</div>';
+  const info=FIRM_HUB?'งานที่ผู้สอบเลือกลงนามในนามสำนักงานจะเข้าทะเบียนนี้เอง · ผู้สอบแก้ข้อมูลงาน เราแก้เรื่องเงิน · ผู้สอบเห็นแค่ค่าสอบเต็ม % ค่าเซ็น และสถานะจ่ายค่าเซ็นของงานตัวเอง'
+    :'งานที่เลือก “ลงนามในนาม '+esc(HUB_NAME)+'” จะส่งเข้าสำนักงานเอง · งานอื่นไม่ถูกส่ง · สำนักงานเป็นคนแก้ค่าสอบ % ค่าเซ็น และสถานะจ่ายเงิน';
+  const p='<div style="font-size:12.5px;color:var(--muted);line-height:1.6;margin-bottom:10px">'+info+'</div>';
+  if(!syncCfg||!syncCfg.token){el.innerHTML=head+p+'<div style="font-size:12.5px">เปิด Sync ข้ามเครื่องด้านบนก่อน จึงจะเชื่อมได้</div>';return;}
+  if(c&&c.token){
+    el.innerHTML=head+p+'<div style="font-size:13px;margin-bottom:10px">'+(linkState.err?'<b style="color:var(--red)">เชื่อมไม่สำเร็จ: '+esc(linkState.err)+'</b>':'<b style="color:var(--green)">เชื่อมแล้ว</b>')
+      +' · งานที่เชื่อม '+fmtN(mine.length)+' งาน · ล่าสุด '+fmtTime(linkState.at)+'</div><div style="display:flex;gap:8px;flex-wrap:wrap">'
+      +'<button class="btn btn-p" style="width:auto;padding:9px 18px;font-size:13.5px" onclick="syncNow(false);linkSync(true)">ดึงงานตอนนี้</button>'
+      +'<button class="btn btn-g" style="padding:9px 18px;font-size:13.5px" onclick="linkOff()">เลิกเชื่อม</button></div>';return;}
+  el.innerHTML=head+p+'<div style="font-size:12.5px;line-height:1.65;margin-bottom:10px">ใช้กุญแจและ PIN ชุดเดียวกันทั้งสองเว็บ ใส่ครั้งเดียวต่อเว็บ (เครื่องอื่นของเว็บนี้ได้ตามไปเอง)<br>สร้างกุญแจ: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:var(--blue);font-weight:700">github.com</a> → Only select repositories → <b>firm-jobs-data</b> → Contents → Read and write</div>'
+    +'<div class="frow half"><div><label>กุญแจ (github_pat_...)</label><input id="linkToken" type="password" autocomplete="off" style="width:100%;padding:9px 10px;border:1.5px solid var(--line)"></div><div><label>PIN ของที่เก็บกลาง (6 ตัวขึ้นไป ไม่ซ้ำ PIN เว็บ)</label><input id="linkPin" type="password" autocomplete="off" style="width:100%;padding:9px 10px;border:1.5px solid var(--line)"></div></div>'
+    +'<div class="btnrow"><button class="btn btn-p" onclick="linkOn()">เชื่อมต่อ</button></div>';
+}
+async function linkOn(){
+  const c={token:F('linkToken').value.trim(),pin:F('linkPin').value.trim()};
+  if(!c.token||c.pin.length<6){toast('ใส่กุญแจ และ PIN อย่างน้อย 6 ตัว');return;}
+  if(c.pin===syncCfg.pin){toast('PIN ต้องไม่ซ้ำกับ PIN ของเว็บนี้ เพราะอีกฝ่ายจะรู้ PIN นี้ด้วย');return;}
+  toast('กำลังทดสอบการเชื่อมต่อ...');
+  try{
+    const t=await fetch(LINK_REPO,{headers:linkHdr(c)});if(!t.ok)throw new Error('กุญแจเปิดที่เก็บกลางไม่ได้ (HTTP '+t.status+')');
+    await linkGet(c); // PIN ผิดจะ error ที่นี่
+    normalizeData();lists.link=c;lists.updatedAt=Date.now();save();renderLinkBox();await linkSync(true);
+  }catch(err){toast('เชื่อมต่อไม่สำเร็จ: '+(String(err.name)==='OperationError'?'PIN ไม่ตรงกับอีกเว็บ':err.message));}
+}
+function linkOff(){if(!confirm('เลิกเชื่อมทุกเครื่องของเว็บนี้?\n(งานที่มีอยู่แล้วไม่ถูกลบ แต่จะไม่อัปเดตหากัน)'))return;delete lists.link;lists.updatedAt=Date.now();save();renderLinkBox();toast('เลิกเชื่อมแล้ว');}
+function linkBadge(r){const b=(c,t)=>'<span class="badge '+c+'">'+esc(t)+'</span>';
+  if(r.linkId)return b('b-blue','จาก '+(r.linkFrom||'ผู้สอบอื่น'))+(r.linkWithdrawn?b('b-red',(r.linkFrom||'ผู้สอบ')+' ถอนงานนี้แล้ว — ลบออกหรือแก้เอง'):'')+(r.linkDup?b('b-red','อาจซ้ำกับงานที่คีย์ไว้เดิม'):'');
+  if(r.firmLink)return r.firmRejected?b('b-red','สำนักงานไม่รับงานนี้'):r.firmAccepted?b('b-green','สำนักงานรับแล้ว'):b('b-amber',lists&&lists.link?'รอสำนักงานรับ':'ยังไม่ได้เชื่อมสำนักงาน');
+  return '';}
+/* เว็บผู้สอบ: แปลงงานที่เก็บไว้ (ราคา = ค่าเซ็น) กลับเป็นมุมค่าสอบเต็มสำหรับฟอร์ม */
+function formView(r){if(!r||!r.firmLink)return r;
+  return {...r,signAs:'firm',signOffice:'',fee:r.firmFee||0,incentive:r.firmIncentive||0,wht:0,paid:false,datePaid:'',signerPct:r.firmPct||0,signerFee:r.fee||0,signerWht:r.wht||0,signerPaid:!!r.paid,signerPaidDate:r.datePaid||''};}
+function linkOnSave(rec){
+  if(FIRM_HUB){if(rec.linkDup)rec.linkDup=false;return;}
+  if(rec.signAs!=='firm'){if(rec.firmLink){rec.firmLink=false;rec.firmAccepted=false;rec.firmRejected=false;}return;}
+  const fresh=!rec.firmLink||rec.firmRejected;
+  Object.assign(rec,{firmLink:true,signAs:'other',signOffice:HUB_NAME,firmFee:rec.fee,firmIncentive:rec.incentive,firmPct:rec.signerPct,
+    fee:rec.signerFee,incentive:0,wht:rec.signerWht,paid:!!rec.signerPaid,datePaid:rec.signerPaidDate||'',signerPct:0,signerFee:0,signerWht:0,signerPaid:false,signerPaidDate:''});
+  if(fresh){rec.linkSentAt=Date.now();rec.firmAccepted=false;rec.firmRejected=false;}
+}
+function dupBlocked(id){const r=findRec(id);if(r&&workLocked(r)){toast('งานนี้มาจาก '+(r.linkFrom||'ผู้สอบอื่น')+' ให้ต่อปีหน้าจากเว็บนั้น จะได้เชื่อมกันต่อ');return true;}return false;}
+const WORK_INPUTS=['f_company','f_taxId','f_year','f_auditor','f_contact','f_month','f_fyEnd','f_dateNotified','f_dateSigned','f_signedFlag','f_jobType','f_opinion','f_revenue','f_stmtType','f_tfac','f_signAs',...Object.keys(DOCS).map(k=>'f_doc_'+k)];
+const MONEY_INPUTS=['f_fee','f_incentive','f_wht','f_inSystem','f_signerPct','f_signerFee','f_signerWht'];
+function linkLock(){
+  const r=F('f_id').value?findRec(F('f_id').value):null,firm=F('f_signAs').value==='firm',nt=F('linkNote');
+  const w=!!(r&&workLocked(r)),mem=!FIRM_HUB&&firm,m=mem&&!!(r&&r.firmLink&&r.firmAccepted);
+  WORK_INPUTS.forEach(i=>F(i).disabled=w);MONEY_INPUTS.forEach(i=>F(i).disabled=m);
+  ['f_paid','f_datePaid','f_signerPaid','f_signerPaidDate'].forEach(i=>F(i).disabled=mem);
+  if(mem){F('f_paid').checked=false;F('f_datePaid').value='';}
+  const t=w?'งานนี้มาจาก '+(r.linkFrom||'ผู้สอบอื่น')+' · ข้อมูลงาน วันที่ ความเห็น และเอกสาร แก้ที่เว็บของผู้ลงนาม · ที่นี่แก้ค่าสอบ % ค่าเซ็น ค่าผู้ช่วย ค่า Ref และการรับจ่ายเงิน'
+    :m?'สำนักงานรับงานนี้แล้ว · ค่าสอบ % ค่าเซ็น และการจ่ายเงิน สำนักงานเป็นคนแก้':mem?'บันทึกแล้วงานนี้จะส่งเข้าทะเบียนของ '+HUB_NAME+' เอง':'';
+  nt.textContent=t;nt.style.display=t?'':'none';
+}
+if(!FIRM_HUB)[...F('f_signAs').options].find(o=>o.value==='firm').textContent='สำนักงานสอบ '+HUB_NAME;
 
 /* ================= unlock (deployed site) ================= */
 let unlockMode='data'; // 'data' = ถอดรหัสข้อมูลตั้งต้น, 'sync' = ใส่ PIN เพื่อเปิด Sync
