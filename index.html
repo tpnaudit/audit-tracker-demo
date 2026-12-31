@@ -619,11 +619,11 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #1a8
   <div class="ubox">
     <div style="margin-bottom:10px"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#0e5e6f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
     <h1>Audit Tracker</h1>
-    <p id="unlockMsg">ใส่รหัสปลดล็อคเพื่อโหลดข้อมูลงบสอบบัญชี<br>(ใส่ครั้งแรกครั้งเดียว เครื่องนี้จะจำไว้)</p>
+    <p id="unlockMsg">ใส่รหัส PIN เพื่อเชื่อม Sync ข้ามเครื่อง<br>(ใส่ครั้งเดียว เครื่องนี้จะ sync อัตโนมัติตลอด)</p>
     <input id="pinInput" type="text" placeholder="ใส่รหัส PIN" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false">
     <div class="umsg" id="pinMsg"></div>
     <button class="btn btn-p" onclick="tryUnlock()">ปลดล็อค</button>
-    <button class="skip" id="unlockSkip" onclick="skipUnlock()">เริ่มใช้แบบไม่มีข้อมูลตั้งต้น</button>
+    <button class="skip" id="unlockSkip" onclick="skipUnlock()">ไว้ก่อน ใช้แบบไม่ sync</button>
   </div>
 </div>
 
@@ -631,12 +631,11 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #1a8
 <script>
 /* ================= state ================= */
 const LS_KEY='demoTrackerData';
-let records=[],lists=null,needUnlock=false;
+let records=[],lists=null;
 try{
   const raw=localStorage.getItem(LS_KEY);
   if(raw){const o=JSON.parse(raw);records=o.records||[];lists=o.lists||null;}
   else if(window.SEED_DATA)records=window.SEED_DATA;
-  else if(window.SEED_ENC)needUnlock=true;
 }catch(e){records=window.SEED_DATA||[];}
 function save(){
   try{localStorage.setItem(LS_KEY,JSON.stringify({version:2,records,lists}));}catch(e){toast('บันทึกไม่สำเร็จ: พื้นที่เต็ม');}
@@ -1646,7 +1645,6 @@ function fillDatalists(){
   dl('dlOffice',lists.offices||[]);
 }
 /* ===== อ่านชื่อคอนแทคจาก audit-crm (repo เดียวกัน) มาเป็นตัวเลือกเพิ่ม ===== */
-const CRM_FILE='https://api.github.com/repos/tpnaudit/demo-data-nonexistent/contents/crm.enc.json';
 let crmContacts=[];
 /* เดโม่: อ่านข้อมูลอีกแอปจาก localStorage (origin เดียวกัน) ถ้ายังไม่เคยเปิดให้ใช้ seed-data ของแอปนั้น */
 async function demoReadOther(key,seedUrl){
@@ -1658,11 +1656,8 @@ async function loadCrmContacts(){
   if(d)crmContacts=[...new Set((d.records||[]).filter(r=>!r.deleted&&r.name).map(r=>r.name.trim()))];
   return;
   try{
-    const res=await fetch(CRM_FILE+'?ref='+GH_BRANCH+'&t='+Date.now(),{headers:ghHdr()});
-    if(!res.ok)return;
-    const j=await res.json();
-    const text=j.content?atob(j.content.replace(/\n/g,'')):await (await fetch(j.download_url)).text();
-    const data=await decPayload(JSON.parse(text),syncCfg.pin);
+    const j=await CLOUD.read('crm');if(!j)return;
+    const data=await decPayload(JSON.parse(j.text),syncCfg.pin);
     crmContacts=[...new Set((data.records||[]).filter(r=>!r.deleted&&r.name).map(r=>r.name.trim()))];
   }catch(e){console.warn('loadCrm',e);}
 }
@@ -2030,7 +2025,7 @@ function importWB(wb,fname){
   toast(`นำเข้าแล้ว: ใหม่ ${added} / อัพเดท ${updated} (ปี ${yr})`);
 }
 function resetAll(){
-  if(syncCfg&&syncCfg.token){toast('กำลัง Sync อยู่ — กด "เลิกเชื่อมต่อ" ก่อน ไม่งั้นข้อมูลจะถูกดึงกลับจาก cloud');return;}
+  if(syncCfg&&syncCfg.on){toast('กำลัง Sync อยู่ — กด "เลิกเชื่อมต่อ" ก่อน ไม่งั้นข้อมูลจะถูกดึงกลับจาก cloud');return;}
   if(!confirm('ลบข้อมูลทั้งหมด '+records.length+' รายการ แล้วกลับไปใช้ข้อมูลตั้งต้น?'))return;
   if(!confirm('ยืนยันอีกครั้ง — ข้อมูลที่แก้ไข/เพิ่มเองจะหายทั้งหมด'))return;
   records=(window.SEED_DATA||[]).map(r=>({...r,docs:{...r.docs}}));
@@ -2097,8 +2092,6 @@ function delName(cat,i){
 
 /* ================= cloud sync (GitHub) ================= */
 const SYNC_KEY='demoTrackerSync';
-const GH_FILE='https://api.github.com/repos/tpnaudit/demo-data-nonexistent/contents/data.enc.json';
-const GH_BRANCH='main';
 let syncCfg=null,syncing=false,syncTimer=null,syncDirty=false;
 try{syncCfg=JSON.parse(localStorage.getItem(SYNC_KEY)||'null');}catch(e){}
 function saveSync(){localStorage.setItem(SYNC_KEY,JSON.stringify(syncCfg));}
@@ -2126,23 +2119,9 @@ async function encPayload(obj,pin){
   const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(obj))));
   return {v:1,iter:600000,salt:syncCfg.salt,iv:u8b64(iv),ct:u8b64(ct)};
 }
-const ghHdr=()=>({Authorization:'Bearer '+syncCfg.token,Accept:'application/vnd.github+json'});
-async function ghGet(){
-  const res=await fetch(GH_FILE+'?ref='+GH_BRANCH+'&t='+Date.now(),{headers:ghHdr()});
-  if(res.status===404)return null;
-  if(!res.ok)throw new Error('GitHub GET '+res.status);
-  const j=await res.json();
-  if(!j.content&&j.download_url){j.text=await (await fetch(j.download_url)).text();}
-  else j.text=atob(j.content.replace(/\n/g,''));
-  return j;
-}
-async function ghPut(text,sha){
-  const body={message:'sync '+new Date().toISOString(),content:btoa(text),branch:GH_BRANCH};
-  if(sha)body.sha=sha;
-  const res=await fetch(GH_FILE,{method:'PUT',headers:ghHdr(),body:JSON.stringify(body)});
-  if(!res.ok)throw new Error('GitHub PUT '+res.status);
-  return res.json();
-}
+/* อ่าน/เขียนผ่านเซิร์ฟเวอร์ของเว็บนี้ (/cloud.js) กุญแจ GitHub ไม่อยู่ในหน้าเว็บ */
+const ghGet=()=>CLOUD.read('data');
+const ghPut=(text,sha)=>CLOUD.write('data',text,sha);
 function mergeData(remote){
   const map=new Map(records.map(r=>[r.id,r]));
   (remote.records||[]).forEach(rr=>{
@@ -2153,7 +2132,7 @@ function mergeData(remote){
   if(remote.lists&&(remote.lists.updatedAt||0)>((lists&&lists.updatedAt)||0))lists=remote.lists;
 }
 function scheduleSync(){
-  if(!syncCfg||!syncCfg.token)return;
+  if(!syncCfg||!syncCfg.on)return;
   if(syncing){syncDirty=true;return;} // แก้ระหว่างกำลัง sync → จำไว้ แล้ว sync ซ้ำเมื่อรอบนี้จบ (เดิมรายการนี้ไม่ถูกส่งขึ้น)
   clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncNow(false),4000);
 }
@@ -2169,8 +2148,9 @@ function sameAsRemote(data){
 const isTyping=()=>{const a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.closest('main'));};
 
 async function syncNow(manual,retried){
-  if(!syncCfg||!syncCfg.token||!syncCfg.pin){if(manual){toast('ยังไม่ได้ตั้งค่า Sync');showPage('pg-data');}return;}
+  if(!syncCfg||!syncCfg.on||!syncCfg.pin){if(manual){toast('ยังไม่ได้ตั้งค่า Sync');showPage('pg-data');}return;}
   if(syncing)return;
+  if(manual)CLOUD.ask();
   syncing=true;setSyncUI('busy');
   try{
     const remote=await ghGet();
@@ -2197,13 +2177,6 @@ async function syncNow(manual,retried){
     console.error('sync:',err);
     syncing=false;
     if(String(err.message).includes('409')&&!retried)return await syncNow(manual,true);
-    /* token หมดอายุ/ถูกเปลี่ยน — ลองถอดกุญแจที่ฝังมากับเว็บด้วย PIN เดิม แล้วต่อใหม่เอง */
-    if(/401|403/.test(String(err.message))&&!retried&&window.SYNC_TOKEN_ENC&&syncCfg&&syncCfg.pin){
-      try{
-        const t=await decPayload(window.SYNC_TOKEN_ENC,syncCfg.pin);
-        if(t!==syncCfg.token){syncCfg.token=t;saveSync();return await syncNow(manual,true);}
-      }catch(e){}
-    }
     if(String(err.name)==='OperationError'){setSyncUI('err');if(manual)toast('PIN ไม่ตรงกับข้อมูลบน cloud');return;}
     setSyncUI('err');
     if(manual)toast('Sync ไม่สำเร็จ: '+err.message);
@@ -2214,11 +2187,11 @@ function setSyncUI(st){
   b.dataset.s=st==='busy'?'busy':st==='err'?'err':st==='ok'?'ok':'';
   if(document.getElementById('pg-data').classList.contains('show'))renderSyncBox();
 }
-function syncTap(){(syncCfg&&syncCfg.token)?syncNow(true):showPage('pg-data');}
+function syncTap(){(syncCfg&&syncCfg.on)?syncNow(true):showPage('pg-data');}
 function fmtTime(ms){if(!ms)return '-';const d=new Date(ms);return d.getDate()+' '+THM[d.getMonth()]+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
 function renderSyncBox(){
   const el=document.getElementById('syncBox');
-  if(syncCfg&&syncCfg.token){
+  if(syncCfg&&syncCfg.on){
     el.innerHTML=`
       <div style="font-weight:800;color:var(--green);margin-bottom:4px">เชื่อมต่อแล้ว</div>
       <div style="font-size:12.5px;color:var(--muted);margin-bottom:12px">แก้ไขอะไรจะส่งขึ้น cloud อัตโนมัติ (เข้ารหัสด้วย PIN ก่อนส่ง) · Sync ล่าสุด: ${fmtTime(syncCfg.lastSync)}</div>
@@ -2226,61 +2199,35 @@ function renderSyncBox(){
         <button class="btn btn-p" style="width:auto;padding:9px 18px;font-size:13.5px" onclick="syncNow(true)">Sync ตอนนี้</button>
         <button class="btn btn-g" style="padding:9px 18px;font-size:13.5px" onclick="disconnectSync()">เลิกเชื่อมต่อเครื่องนี้</button>
       </div>`;
-  }else if(window.SYNC_TOKEN_ENC){
+  }else if(window.CLOUD){
     el.innerHTML=`
-      <div style="font-size:13px;line-height:1.6;margin-bottom:10px">เว็บนี้ฝังกุญแจ Sync ไว้แล้ว (เข้ารหัสด้วย PIN) — แค่ใส่ PIN ครั้งเดียว เครื่องนี้จะ sync กับทุกเครื่องอัตโนมัติ</div>
+      <div style="font-size:13px;line-height:1.6;margin-bottom:10px">ใส่ PIN ครั้งเดียว เครื่องนี้จะเห็นข้อมูลชุดเดียวกับทุกเครื่อง (ข้อมูลเข้ารหัสด้วย PIN ก่อนส่งขึ้น cloud)</div>
       <div style="display:flex;gap:8px">
         <input id="syncPinOnly" inputmode="numeric" placeholder="PIN" autocomplete="off" style="flex:1;padding:9px 10px;border:1.5px solid var(--line);border-radius:10px" onkeydown="if(event.key==='Enter')pinConnect()">
         <button class="btn btn-p" style="width:auto;padding:9px 20px;font-size:13.5px" onclick="pinConnect()">เชื่อมต่อ</button>
       </div>`;
-  }else{
-    el.innerHTML=`
-      <div style="font-size:13px;line-height:1.65;margin-bottom:12px">
-        ทำให้ทุกเครื่อง (คอม/มือถือ) เห็นข้อมูลชุดเดียวกัน ต้องใช้ <b>กุญแจ (token)</b> สร้างครั้งเดียวใช้ได้ทุกเครื่อง:<br>
-        1. เปิด <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" style="color:var(--blue);font-weight:700">github.com/settings/personal-access-tokens/new</a> (ล็อกอิน tpnaudit)<br>
-        2. Token name: <b>audit-sync</b> · Expiration: เลือก <b>Custom</b> ยาวสุด 1 ปี<br>
-        3. Repository access → <b>Only select repositories</b> → เลือก <b>audit-tracker</b><br>
-        4. Permissions → Repository permissions → <b>Contents</b> → <b>Read and write</b><br>
-        5. กด Generate token แล้ว copy (ขึ้นต้น <code>github_pat_</code>) มาวางด้านล่าง</div>
-      <div style="margin-bottom:8px"><label>Token (github_pat_...)</label><input id="syncToken" placeholder="github_pat_xxxx..." autocomplete="off" style="width:100%;padding:9px 10px;border:1.5px solid var(--line);border-radius:10px"></div>
-      <div style="margin-bottom:12px"><label>PIN (ตัวเดียวกับตอนเปิดแอป)</label><input id="syncPin" inputmode="numeric" placeholder="PIN" autocomplete="off" style="width:100%;padding:9px 10px;border:1.5px solid var(--line);border-radius:10px" value="${esc(window._lastPin||'')}"></div>
-      <button class="btn btn-p" onclick="connectSync()">เชื่อมต่อ</button>
-      <div style="font-size:11.5px;color:var(--muted);margin-top:8px">Token กับ PIN ถูกเก็บไว้ในเครื่องนี้เท่านั้น ไม่ถูกอัพขึ้นเว็บ</div>`;
-  }
+  }else el.innerHTML='<div style="font-size:13px">Sync ใช้ได้เฉพาะบนเว็บจริง</div>';
 }
 async function pinConnect(){
   const pin=document.getElementById('syncPinOnly').value.trim();
   if(!pin){toast('ใส่ PIN ก่อน');return;}
   toast('กำลังเชื่อมต่อ...');
   const ok=await autoConnectSync(pin);
-  if(ok){window._lastPin=pin;renderSyncBox();toast('เชื่อม Sync แล้ว');}
-  else toast('PIN ไม่ถูกต้อง');
-}
-async function connectSync(){
-  const token=document.getElementById('syncToken').value.trim();
-  const pin=document.getElementById('syncPin').value.trim();
-  if(!token||!pin){toast('ใส่ Token และ PIN ให้ครบ');return;}
-  syncCfg={token,pin,salt:null,lastSync:null};
-  toast('กำลังทดสอบการเชื่อมต่อ...');
-  try{
-    const res=await fetch('https://api.github.com/repos/tpnaudit/audit-tracker',{headers:ghHdr()});
-    if(!res.ok)throw new Error('token ใช้ไม่ได้ (HTTP '+res.status+')');
-    saveSync();renderSyncBox();
-    await syncNow(true);
-  }catch(err){syncCfg=null;localStorage.removeItem(SYNC_KEY);toast('เชื่อมต่อไม่สำเร็จ: '+err.message);}
+  if(ok){renderSyncBox();toast('เชื่อม Sync แล้ว');}
+  else toast(connErr);
 }
 function disconnectSync(){
   if(!confirm('เลิก Sync เครื่องนี้? (ข้อมูลในเครื่องยังอยู่ และข้อมูลบน cloud ไม่ถูกลบ)'))return;
   syncCfg=null;localStorage.removeItem(SYNC_KEY);setSyncUI('');renderSyncBox();toast('เลิกเชื่อมต่อแล้ว');
 }
 document.addEventListener('visibilitychange',()=>{
-  if(!document.hidden&&syncCfg&&syncCfg.token&&(!syncCfg.lastSync||Date.now()-syncCfg.lastSync>60000))syncNow(false);
+  if(!document.hidden&&syncCfg&&syncCfg.on&&(!syncCfg.lastSync||Date.now()-syncCfg.lastSync>60000))syncNow(false);
 });
 
 /* ================= เชื่อมงานระหว่างสำนักงาน (FIRM_HUB) กับเว็บผู้สอบที่ลงนามในนามสำนักงาน =================
    ไฟล์กลางเข้ารหัส (repo + PIN แยก) มีเฉพาะงานของสำนักงาน · ผู้สอบเขียนส่วน work/propose · สำนักงานเขียนส่วน money
    เว็บผู้สอบเก็บงานเป็น signAs 'other' + firmLink: ราคา (fee) = ค่าเซ็นที่ได้ · firmFee = ค่าสอบเต็ม → ยอดทุกหน้าถูกโดยไม่ต้องแก้สูตร */
-const LINK_REPO='https://api.github.com/repos/tpnaudit/firm-jobs-data',LINK_FILE=LINK_REPO+'/contents/firm-jobs.enc.json';
+const LINK_REPO='https://api.github.com/repos/tpnaudit/demo-data-nonexistent',LINK_FILE=LINK_REPO+'/contents/firm-jobs.enc.json';
 let linking=false,linkState={at:0,err:'',n:0};
 const _n=v=>{const x=+v;return isFinite(x)?x:0;},_t=v=>v==null?'':String(v).slice(0,500);
 const workLocked=r=>!!(FIRM_HUB&&r.linkId&&!r.linkWithdrawn);
@@ -2376,7 +2323,7 @@ function renderLinkBox(){
   const info=FIRM_HUB?'งานที่ผู้สอบเลือกลงนามในนามสำนักงานจะเข้าทะเบียนนี้เอง · ผู้สอบแก้ข้อมูลงาน เราแก้เรื่องเงิน · ผู้สอบเห็นแค่ค่าสอบเต็ม % ค่าเซ็น และสถานะจ่ายค่าเซ็นของงานตัวเอง'
     :'งานที่เลือก “ลงนามในนาม '+esc(HUB_NAME)+'” จะส่งเข้าสำนักงานเอง · งานอื่นไม่ถูกส่ง · สำนักงานเป็นคนแก้ค่าสอบ % ค่าเซ็น และสถานะจ่ายเงิน';
   const p='<div style="font-size:12.5px;color:var(--muted);line-height:1.6;margin-bottom:10px">'+info+'</div>';
-  if(!syncCfg||!syncCfg.token){el.innerHTML=head+p+'<div style="font-size:12.5px">เปิด Sync ข้ามเครื่องด้านบนก่อน จึงจะเชื่อมได้</div>';return;}
+  if(!syncCfg||!syncCfg.on){el.innerHTML=head+p+'<div style="font-size:12.5px">เปิด Sync ข้ามเครื่องด้านบนก่อน จึงจะเชื่อมได้</div>';return;}
   if(c&&c.token){
     el.innerHTML=head+p+'<div style="font-size:13px;margin-bottom:10px">'+(linkState.err?'<b style="color:var(--red)">เชื่อมไม่สำเร็จ: '+esc(linkState.err)+'</b>':'<b style="color:var(--green)">เชื่อมแล้ว</b>')
       +' · งานที่เชื่อม '+fmtN(mine.length)+' งาน · ล่าสุด '+fmtTime(linkState.at)+'</div><div style="display:flex;gap:8px;flex-wrap:wrap">'
@@ -2429,26 +2376,23 @@ function linkLock(){
 if(!FIRM_HUB)[...F('f_signAs').options].find(o=>o.value==='firm').textContent='สำนักงานสอบ '+HUB_NAME;
 
 /* ================= unlock (deployed site) ================= */
-let unlockMode='data'; // 'data' = ถอดรหัสข้อมูลตั้งต้น, 'sync' = ใส่ PIN เพื่อเปิด Sync
 const SYNC_SKIP_KEY='demoTrackerSyncSkip';
-function showUnlock(mode){
-  unlockMode=mode;
-  document.getElementById('unlockMsg').innerHTML=mode==='sync'
-    ?'ใส่รหัส PIN เพื่อเชื่อม Sync ข้ามเครื่อง<br>(ใส่ครั้งเดียว เครื่องนี้จะ sync อัตโนมัติตลอด)'
-    :'ใส่รหัสปลดล็อคเพื่อโหลดข้อมูลงบสอบบัญชี<br>(ใส่ครั้งแรกครั้งเดียว เครื่องนี้จะจำไว้)';
-  document.getElementById('unlockSkip').textContent=mode==='sync'?'ไว้ก่อน ใช้แบบไม่ sync':'เริ่มใช้แบบไม่มีข้อมูลตั้งต้น';
+function showUnlock(){
   document.getElementById('unlock').style.display='flex';
 }
+let connErr='';
 async function autoConnectSync(pin){
-  if(syncCfg&&syncCfg.token)return true;
-  if(!window.SYNC_TOKEN_ENC||!pin)return false;
+  if(syncCfg&&syncCfg.on)return true;
+  connErr='';
   try{
-    const token=await decPayload(window.SYNC_TOKEN_ENC,pin);
-    syncCfg={token,pin,salt:null,lastSync:null};saveSync();
-    localStorage.removeItem(SYNC_SKIP_KEY);
-    setSyncUI('ok');syncNow(false);
-    return true;
-  }catch(e){return false;}
+    CLOUD.ask();
+    const r=await CLOUD.read('data'); // PIN ถูก = ถอดข้อมูลของ Tracker ออก
+    if(r)await decPayload(JSON.parse(r.text),pin);
+  }catch(e){connErr=e.name==='OperationError'?'รหัสไม่ถูกต้อง ลองใหม่อีกครั้ง':e.message;return false;}
+  syncCfg={on:1,pin,salt:null,lastSync:null};saveSync();
+  localStorage.removeItem(SYNC_SKIP_KEY);
+  setSyncUI('ok');syncNow(false);
+  return true;
 }
 async function tryUnlock(){
   const pin=document.getElementById('pinInput').value.trim();
@@ -2456,31 +2400,14 @@ async function tryUnlock(){
   if(!pin){msg.textContent='กรุณาใส่รหัส';return;}
   if(!(window.crypto&&crypto.subtle)){msg.textContent='ต้องเปิดผ่าน https เท่านั้น';return;}
   msg.textContent='กำลังปลดล็อค...';msg.style.color='var(--muted)';
-  if(unlockMode==='sync'){
-    const ok=await autoConnectSync(pin);
-    if(ok){window._lastPin=pin;document.getElementById('unlock').style.display='none';toast('เชื่อม Sync แล้ว — กำลังดึงข้อมูลล่าสุด');}
-    else{msg.style.color='var(--red)';msg.textContent='รหัสไม่ถูกต้อง ลองใหม่อีกครั้ง';}
-    return;
-  }
-  try{
-    const data=await decPayload(window.SEED_ENC,pin);
-    records=data;
-    window._lastPin=pin;
-    save();
-    document.getElementById('unlock').style.display='none';
-    initApp();toast('โหลดข้อมูลแล้ว '+records.length+' รายการ');
-    autoConnectSync(pin); // มีกุญแจฝังอยู่ → เชื่อม sync ต่อเลยเงียบๆ
-  }catch(err){msg.style.color='var(--red)';msg.textContent='รหัสไม่ถูกต้อง ลองใหม่อีกครั้ง';}
+  const ok=await autoConnectSync(pin);
+  if(ok){document.getElementById('unlock').style.display='none';toast('เชื่อม Sync แล้ว — กำลังดึงข้อมูลล่าสุด');}
+  else{msg.style.color='var(--red)';msg.textContent=connErr;}
 }
 function skipUnlock(){
-  if(unlockMode==='sync'){
-    localStorage.setItem(SYNC_SKIP_KEY,'1');
-    document.getElementById('unlock').style.display='none';
-    toast('เปิด Sync ทีหลังได้ที่แท็บ ข้อมูล');
-    return;
-  }
-  if(!confirm('เริ่มใช้แบบไม่มีข้อมูลตั้งต้น? (นำเข้าจาก Excel/JSON ทีหลังได้)'))return;
-  records=[];save();document.getElementById('unlock').style.display='none';initApp();
+  localStorage.setItem(SYNC_SKIP_KEY,'1');
+  document.getElementById('unlock').style.display='none';
+  toast('เปิด Sync ทีหลังได้ที่แท็บ ข้อมูล');
 }
 document.getElementById('pinInput').addEventListener('keydown',e=>{if(e.key==='Enter')tryUnlock();});
 
@@ -2497,15 +2424,12 @@ function initApp(){
     if(pg==='pg-dash')renderDash();else if(pg==='pg-list')renderList();else if(pg==='pg-data'&&typeof renderDataStat==='function')renderDataStat();
   });
   if(!localStorage.getItem(LS_KEY))save();
-  setSyncUI(syncCfg&&syncCfg.token?'ok':'');
-  if(syncCfg&&syncCfg.token)syncNow(false);
+  setSyncUI(syncCfg&&syncCfg.on?'ok':'');
+  if(syncCfg&&syncCfg.on)syncNow(false);
 }
-if(needUnlock){showUnlock('data');}
-else{
-  initApp();
-  // มีกุญแจฝัง + ยังไม่เชื่อม sync + ไม่เคยกดข้าม → ชวนใส่ PIN เพื่อเปิด sync
-  if(!syncCfg&&window.SYNC_TOKEN_ENC&&!localStorage.getItem(SYNC_SKIP_KEY))showUnlock('sync');
-}
+initApp();
+/* ยังไม่เชื่อม sync และไม่เคยกดข้าม → ชวนใส่ PIN */
+if(!syncCfg&&window.CLOUD&&!localStorage.getItem(SYNC_SKIP_KEY))showUnlock();
 </script>
 </body>
 </html>
